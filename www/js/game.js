@@ -27,6 +27,10 @@ class Game {
     // Countdown
     this._countdownInterval = null;
     this._previewFrameId = null;
+    this._startTimer = null;
+    this._starting = false;
+    this._runToken = 0;
+    this._lastFrameTs = 0;
 
     // Audio
     this.sounds = {};
@@ -156,15 +160,43 @@ class Game {
     // ✅ Lancer une preview (affiche le perso pendant délai + countdown)
     this.startPreviewLoop();
 
+    // Jeton de partie : une partie abandonnée (bouton retour) ne doit pas démarrer ensuite
+    const token = ++this._runToken;
+    this._starting = true;
+
     // ✅ Délai 2 secondes avant le countdown
-    setTimeout(() => {
+    this._startTimer = setTimeout(() => {
+      this._startTimer = null;
+      if (token !== this._runToken) return;
       this.startCountdown(3, 1000).then(() => {
+        if (token !== this._runToken) return;
+        this._starting = false;
         this.stopPreviewLoop();
         this.state.reset(duration);
         this.state.run = true;
+        this._lastFrameTs = 0;
         this.loop();
       });
     }, 2000);
+  }
+
+  // Partie en cours (ou en préparation : délai + compte à rebours)
+  isPlaying() {
+    return !!(this._starting || (this.state && this.state.run));
+  }
+
+  // Abandon de la partie (bouton retour Android) : aucun score, retour au menu
+  abort() {
+    this._runToken++;
+    this._starting = false;
+    if (this._startTimer) { clearTimeout(this._startTimer); this._startTimer = null; }
+    if (this._countdownInterval) { clearInterval(this._countdownInterval); this._countdownInterval = null; }
+    const cd = document.getElementById("countdown");
+    if (cd) cd.style.display = "none";
+    this.stopPreviewLoop();
+    if (this.animationFrameId) { cancelAnimationFrame(this.animationFrameId); this.animationFrameId = null; }
+    if (this.state) this.state.stop();
+    if (typeof backToMenu === "function") backToMenu();
   }
 
   startPreviewLoop() {
@@ -189,7 +221,12 @@ class Game {
       return;
     }
 
-    this.state.update();
+    // Temps réel écoulé depuis l'image précédente (secondes)
+    const now = performance.now();
+    const dt = this._lastFrameTs ? (now - this._lastFrameTs) / 1000 : 1 / 60;
+    this._lastFrameTs = now;
+
+    this.state.update(dt);
     this.renderer.render();
     this.animationFrameId = requestAnimationFrame(() => this.loop());
   }
@@ -213,24 +250,49 @@ class Game {
     this.playerState.addScore(finalScore);
     refreshShopUI();
 
-    // ✅ Pub interstitielle après la manche (sautée si Premium),
-    //    PUIS record éventuel + écran de game over.
+    // Record perso local (fonctionne aussi en invité)
+    const bestKey = "best_" + level;
+    let prevBest = 0;
+    try { prevBest = parseInt(localStorage.getItem(bestKey) || "0", 10) || 0; } catch (e) {}
+    const isPersonalBest = finalScore > prevBest;
+    if (isPersonalBest) { try { localStorage.setItem(bestKey, String(finalScore)); } catch (e) {} }
+
+    const info = {
+      score: finalScore, level,
+      best: Math.max(prevBest, finalScore), prevBest, isPersonalBest,
+      guest: !window.authUser, saved: false, error: false,
+      rank: null, top10Score: null, newRecord: false,
+    };
+
+    // Pub (fréquence limitée, sautée si Premium), PUIS envoi automatique du score
+    // et écran de fin de partie.
     const proceed = async () => {
-      try {
-        // Délai max : sans réseau, la requête Firebase pourrait ne jamais répondre
-        const top = await Promise.race([
-          this.leaderboardManager.loadTopScores(level, 1),
-          new Promise((_, rej) => setTimeout(() => rej(new Error("leaderboard-timeout")), 4000)),
-        ]);
-        const currentTop1 = top.length > 0 ? top[0].score : 0;
-        if (finalScore > currentTop1) {
-          showNewRecord();
-          setTimeout(() => showGameOver(finalScore), 2800);
-        } else {
-          showGameOver(finalScore);
+      if (window.authUser) {
+        try {
+          const pseudo = getPlayerPseudo();
+          const res = await Promise.race([
+            this.leaderboardManager.saveScore(pseudo, finalScore, level),
+            new Promise((_, rej) => setTimeout(() => rej(new Error("leaderboard-timeout")), 5000)),
+          ]);
+          if (res && res.ok) {
+            info.saved = !!res.saved;
+            info.rank = res.rank || null;
+            info.top10Score = res.top10Score || null;
+            info.newRecord = !!res.newRecord;
+            if (res.best > info.best) info.best = res.best;   // record établi sur un autre appareil
+          } else {
+            info.error = true;
+          }
+          this.leaderboardManager.saveTotalScore(pseudo, this.playerState.totalScore);
+        } catch (e) {
+          info.error = true;
         }
-      } catch (e) {
-        showGameOver(finalScore);
+      }
+      if (info.newRecord) {
+        showNewRecord();
+        setTimeout(() => showGameOver(info), 2800);
+      } else {
+        showGameOver(info);
       }
     };
 
@@ -493,15 +555,37 @@ function setupGlobalAudioUnlock(gameInstanceGetter) {
    FONCTIONS GLOBALES (appelées depuis index.html)
    =========================================================== */
 function startGame(duration) {
-  // Connexion Google obligatoire pour jouer
-  if (!window.authUser) {
-    if (typeof showLoginRequired === "function") {
-      showLoginRequired(() => window.game?.start(duration));
-    }
-    return;
-  }
-  window.game?.start(duration);
+  // Jouable sans compte (mode invité) : la connexion Google sert au classement,
+  // aux achats et à la sauvegarde en ligne.
+  if (!window.game || window.game.isPlaying()) return;
+  window.game.start(duration);
 }
+
+// Bouton "Rejouer" de l'écran de fin : même durée que la partie précédente
+function replayGame() {
+  const lvl = (window.game && window.game.state && window.game.state.lastLevelPlayed) || 15;
+  startGame(lvl);
+}
+
+// À la connexion (ou au relancement avec une session ouverte) : fusion de la progression
+// locale (parties jouées en invité) avec celle du compte, puis envoi des records.
+window.onPlayerSignedIn = async function () {
+  const g = window.game;
+  const u = window.authUser;
+  if (!g || !u || window._syncedUid === u.uid) return;
+  window._syncedUid = u.uid;
+  try {
+    await g.playerState.syncFromFirebase();   // récupère le meilleur des deux
+    g.playerState.save();                     // renvoie la progression fusionnée
+    refreshShopUI();
+    const pseudo = getPlayerPseudo();
+    await g.leaderboardManager.syncLocalBests(pseudo);
+    g.leaderboardManager.saveTotalScore(pseudo, g.playerState.totalScore);
+    dbg("✅ Progression synchronisée avec le compte");
+  } catch (e) {
+    dbg("⚠️ Sync compte :", e && e.message);
+  }
+};
 
 /* ===========================================================
    INITIALISATION
@@ -518,7 +602,7 @@ window.onload = async () => {
     return;
   }
 
-  // ✅ Connexion Google OBLIGATOIRE (overlay bloquant tant que non connecté)
+  // ✅ Session Google (facultative : le jeu est jouable en invité)
   if (typeof initAuth === "function") {
     await initAuth();
     dbg("🔐 Auth Google initialisée");
@@ -540,11 +624,9 @@ window.onload = async () => {
     window.game.updateCurrentSkin();
   }
 
-  // ✅ Sync score et skins depuis Firebase
-  window.game.playerState.syncFromFirebase().then(() => {
-    refreshShopUI();
-    dbg("✅ Sync Firebase terminée");
-  });
+  // ✅ Sync score et skins depuis Firebase (si une session est ouverte ;
+  //    sinon elle se fera à la connexion)
+  if (window.authUser) window.onPlayerSignedIn();
 
   // ✅ Affichage version
   const vTag = document.getElementById("versionTag");

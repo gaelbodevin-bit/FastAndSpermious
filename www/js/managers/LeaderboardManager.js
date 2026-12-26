@@ -1,16 +1,19 @@
-dbg("? LeaderboardManager charg");
+dbg("âœ“ LeaderboardManager chargÃ©");
 
 /* ===========================================================
    LEADERBOARD MANAGER
-   - Firebase Auth anonyme
-   - Top 10 scores par niveau (toutes entres confondues)
-   - Structure : leaderboards/{level}/{pushId}
+   - Une ligne par joueur et par mode : leaderboards/{level}/{uid}
+     = son MEILLEUR score (les rÃ¨gles Firebase n'autorisent chaque
+     joueur Ã  Ã©crire que sa propre ligne, avec un score plafonnÃ©).
+   - Classement total : leaderboard_total/{uid}
+   - Les anciennes entrÃ©es (clÃ©s "push" d'avant la v1.1.7) restent
+     lisibles : elles sont dÃ©doublonnÃ©es par joueur Ã  l'affichage.
    =========================================================== */
 
 class LeaderboardManager {
   constructor() {
     if (!window.firebaseDB || !firebase.auth) {
-      dbg("? Firebase non prt dans LeaderboardManager");
+      dbg("âš ï¸ Firebase non prÃªt dans LeaderboardManager");
       return;
     }
 
@@ -18,138 +21,165 @@ class LeaderboardManager {
     this.auth = firebase.auth();
   }
 
-  /* ===========================================================
-     SAVE SCORE
-     - Chaque soumission cre une nouvelle entre (push)
-     - On garde les 10 meilleurs scores au total par niveau
-     - Anti-spam : on vrifie que le score dpasse le 10e score actuel
-     =========================================================== */
+  /* -------------------------------------------------------
+     Utilitaires
+  ------------------------------------------------------- */
+  _level(level) {
+    const lvl = Number(level);
+    if (![15, 30, 60].includes(lvl)) throw new Error("Niveau invalide : " + level);
+    return lvl;
+  }
 
+  _cap(lvl) {
+    const caps = (GAME_CONFIG && GAME_CONFIG.SCORE_CAPS) || {};
+    return caps[lvl] || Infinity;
+  }
+
+  _name(playerName) {
+    const n = (typeof sanitizePlayerName === "function") ? sanitizePlayerName(playerName) : String(playerName || "").slice(0, 20);
+    return n || "Anonyme";
+  }
+
+  _timestamp() {
+    try {
+      if (firebase.database && firebase.database.ServerValue) return firebase.database.ServerValue.TIMESTAMP;
+    } catch (e) {}
+    return Date.now();
+  }
+
+  // Liste brute -> meilleur score par joueur, triÃ© du plus haut au plus bas
+  _dedupe(raw) {
+    const best = {};
+    Object.entries(raw || {}).forEach(([key, v]) => {
+      if (!v) return;
+      const uid = v.uid || key;
+      const score = Number(v.score || 0);
+      if (!best[uid] || score > best[uid].score) {
+        best[uid] = { uid, name: String(v.name || "?"), score, ts: v.ts || 0 };
+      }
+    });
+    return Object.values(best).sort((a, b) => b.score - a.score);
+  }
+
+  /* -------------------------------------------------------
+     SAVE SCORE : enregistre le score s'il bat le record du joueur.
+     Retour : { ok, saved, best, rank (1-10 ou null), top10Score, newRecord }
+  ------------------------------------------------------- */
   async saveScore(playerName, score, level) {
     try {
-      const lvl = Number(level);
-      if (![15, 30, 60].includes(lvl)) {
-        throw new Error("Niveau invalide : " + level);
-      }
-
+      const lvl = this._level(level);
       const user = this.auth.currentUser;
-      if (!user) {
-        throw new Error("Utilisateur non authentifi");
+      if (!user) throw new Error("Utilisateur non authentifiÃ©");
+
+      const value = Math.max(0, Math.min(Math.round(Number(score) || 0), this._cap(lvl)));
+      const name  = this._name(playerName);
+
+      // Classement actuel (top 10 dÃ©doublonnÃ©) + record du joueur
+      const [topSnap, mineSnap] = await Promise.all([
+        this.db.ref(`leaderboards/${lvl}`).orderByChild("score").limitToLast(30).once("value"),
+        this.db.ref(`leaderboards/${lvl}/${user.uid}`).once("value"),
+      ]);
+      const others = this._dedupe(topSnap.val()).filter((e) => e.uid !== user.uid);
+      const prev = mineSnap.exists() ? Number((mineSnap.val() || {}).score || 0) : -1;
+
+      const best = Math.max(prev, value);
+      const top1 = others.length ? others[0].score : 0;
+      const rankOf = (s) => {
+        const r = others.filter((e) => e.score > s).length + 1;
+        return r <= 10 ? r : null;
+      };
+      const top10Score = others.length >= 10 ? others[9].score : null;
+
+      if (value <= prev) {
+        return { ok: true, saved: false, best, rank: rankOf(best), top10Score, newRecord: false };
       }
 
-      const ref = this.db.ref(`leaderboards/${lvl}`);
-
-      // Rcuprer les 10 meilleurs scores actuels
-      const snap = await ref
-        .orderByChild("score")
-        .limitToLast(10)
-        .once("value");
-
-      const raw = snap.val() || {};
-      const entries = Object.entries(raw).map(([key, v]) => ({
-        key,
-        score: Number(v.score || 0)
-      }));
-
-      // Si on a dj 10 scores, vrifier que le nouveau est meilleur que le 10e
-      if (entries.length >= 10) {
-        const minScore = Math.min(...entries.map(e => e.score));
-        if (score <= minScore) {
-          dbg("?? Score ignor (pas dans le top 10) :", score, "<= min", minScore);
-          return { ok: true, skipped: true };
-        }
-
-        // Supprimer le plus bas pour garder max 10 entres
-        const lowestEntry = entries.find(e => e.score === minScore);
-        if (lowestEntry) {
-          await this.db.ref(`leaderboards/${lvl}/${lowestEntry.key}`).remove();
-          dbg("??? Score le plus bas supprim :", minScore);
-        }
-      }
-
-      // // ? Vrifier si le nouveau score bat le top 1
-      const allScores = Object.values(raw).map(v => Number(v.score || 0));
-      const currentTop1 = allScores.length > 0 ? Math.max(...allScores) : 0;
-      const isNewRecord = score > currentTop1;
-
-      // Ajouter le nouveau score avec un push (cl unique)
-      await ref.push({
-        name:  playerName || "Anonyme",
-        score: Number(score),
+      await this.db.ref(`leaderboards/${lvl}/${user.uid}`).set({
+        name,
+        score: value,
         uid:   user.uid,
-        ts:    Date.now()
+        ts:    this._timestamp(),
       });
 
-      dbg("Score sauvegard :", lvl, score, isNewRecord ? "NOUVEAU RECORD !" : "");
-      return { ok: true, newRecord: isNewRecord };
+      dbg("âœ“ Score enregistrÃ© :", lvl, value);
+      return { ok: true, saved: true, best: value, rank: rankOf(value), top10Score, newRecord: value > top1 };
 
     } catch (err) {
-      dbg("? Erreur saveScore :", err);
-      return { ok: false, err: err.message || err };
+      dbg("âŒ saveScore :", err);
+      return { ok: false, err: (err && err.message) || String(err) };
     }
   }
 
-  /* ===========================================================
-     LOAD TOP SCORES
-     - Retourne les 10 meilleurs scores tris du plus haut au plus bas
-     =========================================================== */
+  /* -------------------------------------------------------
+     Ã€ la connexion : envoie les records perso jouÃ©s en invitÃ©
+     (meilleur score local par mode) s'ils battent ceux du compte.
+  ------------------------------------------------------- */
+  async syncLocalBests(playerName) {
+    for (const lvl of [15, 30, 60]) {
+      let local = 0;
+      try { local = parseInt(localStorage.getItem("best_" + lvl) || "0", 10) || 0; } catch (e) {}
+      if (local > 0) await this.saveScore(playerName, local, lvl);
+    }
+  }
 
+  /* -------------------------------------------------------
+     Changement de pseudo : met Ã  jour les lignes du joueur
+  ------------------------------------------------------- */
+  async renamePlayer(playerName) {
+    const user = this.auth && this.auth.currentUser;
+    if (!user) return;
+    const name = this._name(playerName);
+    const paths = [15, 30, 60].map((l) => `leaderboards/${l}/${user.uid}`).concat([`leaderboard_total/${user.uid}`]);
+    await Promise.all(paths.map(async (path) => {
+      try {
+        const snap = await this.db.ref(path).once("value");
+        if (snap.exists()) await this.db.ref(path + "/name").set(name);
+      } catch (e) {
+        dbg("âš ï¸ renamePlayer :", path, e && e.message);
+      }
+    }));
+  }
+
+  /* -------------------------------------------------------
+     LOAD TOP SCORES : meilleurs joueurs du mode
+  ------------------------------------------------------- */
   async loadTopScores(level, limit = 10) {
     try {
-      const lvl = Number(level);
-      if (![15, 30, 60].includes(lvl)) {
-        throw new Error("Niveau invalide : " + level);
-      }
-
+      const lvl = this._level(level);
       const snap = await this.db
         .ref(`leaderboards/${lvl}`)
         .orderByChild("score")
-        .limitToLast(limit)
+        .limitToLast(Math.max(limit * 3, 30))
         .once("value");
-
-      const raw = snap.val() || {};
-
-      const list = Object.values(raw)
-        .map(v => ({
-          name:  v.name  || "?",
-          score: Number(v.score || 0),
-          ts:    v.ts    || 0
-        }))
-        .sort((a, b) => b.score - a.score);
-
-      return list;
-
+      return this._dedupe(snap.val()).slice(0, limit);
     } catch (err) {
       dbg("Erreur loadTopScores :", err);
       return [];
     }
   }
 
-  /* ===========================================================
-     SAVE TOTAL SCORE
-     - Sauvegarde le score cumulatif du joueur dans leaderboard_total
-     =========================================================== */
+  /* -------------------------------------------------------
+     SAVE TOTAL SCORE : score cumulÃ© du joueur
+  ------------------------------------------------------- */
   async saveTotalScore(playerName, totalScore) {
     try {
       const user = this.auth.currentUser;
       if (!user) return;
 
       await this.db.ref(`leaderboard_total/${user.uid}`).set({
-        name:  playerName || "Anonyme",
-        score: Number(totalScore) || 0,
-        ts:    Date.now()
+        name:  this._name(playerName),
+        score: Math.max(0, Math.round(Number(totalScore) || 0)),
+        ts:    this._timestamp(),
       });
-
-      dbg("Total score sauvegarde :", totalScore);
+      dbg("Total score sauvegardÃ© :", totalScore);
     } catch (err) {
       dbg("Erreur saveTotalScore :", err);
     }
   }
 
-  /* ===========================================================
+  /* -------------------------------------------------------
      LOAD TOTAL LEADERBOARD
-     - Retourne le classement par score cumulatif total
-     =========================================================== */
+  ------------------------------------------------------- */
   async loadTotalLeaderboard(limit = 100) {
     try {
       const snap = await this.db
@@ -157,17 +187,7 @@ class LeaderboardManager {
         .orderByChild("score")
         .limitToLast(limit)
         .once("value");
-
-      const raw = snap.val() || {};
-
-      return Object.values(raw)
-        .map(v => ({
-          name:  v.name  || "?",
-          score: Number(v.score || 0),
-          ts:    v.ts    || 0
-        }))
-        .sort((a, b) => b.score - a.score);
-
+      return this._dedupe(snap.val());
     } catch (err) {
       dbg("Erreur loadTotalLeaderboard :", err);
       return [];

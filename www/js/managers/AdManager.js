@@ -1,5 +1,12 @@
 /* ===========================================================
-   AD MANAGER — Pub interstitielle après chaque manche
+   AD MANAGER — Pub interstitielle entre deux manches
+   -----------------------------------------------------------
+   v1.1.7 :
+     - Consentement RGPD (formulaire Google UMP, plugin
+       cordova-plugin-consent) AVANT tout chargement de pub ;
+       "Mes choix publicitaires" dans le profil pour changer d'avis.
+     - Fréquence limitée : au plus une pub toutes les
+       GAME_CONFIG.AD_EVERY_ROUNDS manches ET AD_MIN_GAP_MS.
    -----------------------------------------------------------
    Plugin : admob-plus-cordova 2.x
      - événements PAR ANNONCE : ad.on("dismiss"), ad.on("showfail")
@@ -30,6 +37,71 @@
   let _currentDone   = null;  // reprise de la manche en cours
   let _safetyTimer   = null;
   let _resumeHandler = null;
+
+  // Fréquence : pas de pub avant 3 manches / 90 s après le lancement
+  let _roundsSinceAd = 0;
+  let _lastAdTs      = Date.now();
+
+  // Consentement (UMP)
+  let _consentPromise = null;
+  let _canRequestAds  = true;
+  window.adPrivacyOptionsRequired = false;
+
+  function cfg(key, def) {
+    return (typeof GAME_CONFIG !== "undefined" && GAME_CONFIG[key] != null) ? GAME_CONFIG[key] : def;
+  }
+
+  // Attend la fin de l'intro du studio (le formulaire ne doit pas la couvrir), 15 s max
+  function afterIntro() {
+    return new Promise((resolve) => {
+      const t0 = Date.now();
+      const check = () => {
+        if (!document.getElementById("studio-intro") || Date.now() - t0 > 15000) resolve();
+        else setTimeout(check, 400);
+      };
+      check();
+    });
+  }
+
+  async function refreshPrivacyStatus(c) {
+    try { _canRequestAds = await c.canRequestAds(); } catch (e) { _canRequestAds = true; }
+    try {
+      const st = await c.privacyOptionsRequirementStatus();
+      const REQUIRED = (c.PrivacyOptionsRequirementStatus && c.PrivacyOptionsRequirementStatus.Required) || 1;
+      window.adPrivacyOptionsRequired = (st === REQUIRED);
+    } catch (e) {}
+  }
+
+  // Recueille le consentement une seule fois par lancement (formulaire affiché
+  // seulement si Google l'exige : Europe, Royaume-Uni, Suisse…)
+  function gatherConsent() {
+    if (_consentPromise) return _consentPromise;
+    _consentPromise = (async () => {
+      const c = window.consent;
+      if (!c || typeof c.requestInfoUpdate !== "function") return true;   // plugin absent (navigateur)
+      await afterIntro();
+      try {
+        await c.requestInfoUpdate();
+        await c.loadAndShowIfRequired();
+      } catch (e) {
+        log("⚠️ Consentement pub :", e && (e.message || e));
+      }
+      await refreshPrivacyStatus(c);
+      log("🛡️ Consentement pub — pubs autorisées :", _canRequestAds);
+      return _canRequestAds;
+    })();
+    return _consentPromise;
+  }
+
+  // Profil → "Mes choix publicitaires"
+  async function showAdPrivacyOptions() {
+    const c = window.consent;
+    if (!c || typeof c.showPrivacyOptionsForm !== "function") return;
+    try { await c.showPrivacyOptionsForm(); } catch (e) { log("⚠️ Choix pub :", e && (e.message || e)); }
+    await refreshPrivacyStatus(c);
+    if (_canRequestAds) preload();
+  }
+  window.showAdPrivacyOptions = showAdPrivacyOptions;
 
   async function startAdmob(admob) {
     if (_started) return;
@@ -69,6 +141,8 @@
     if (_loaded || _loading || _currentDone) return;
     _loading = true;
     try {
+      // Pas de pub sans consentement valable (RGPD)
+      if (!(await gatherConsent())) { _loading = false; return; }
       await startAdmob(admob);
       await getAd(admob).load();
       _loaded = true;
@@ -93,15 +167,29 @@
     // Premium → pas de pub
     if (window.isPremium) { done(); return; }
 
+    // Fréquence limitée : au plus 1 pub toutes les N manches ET X secondes
+    _roundsSinceAd++;
+    if (_roundsSinceAd < cfg("AD_EVERY_ROUNDS", 3) || Date.now() - _lastAdTs < cfg("AD_MIN_GAP_MS", 90000)) {
+      done();
+      return;
+    }
+
     const admob = window.admob;
 
     // Navigateur (dev) — overlay "fausse pub" 5 s
-    if (!admob || !admob.InterstitialAd) { showWebAd(done); return; }
+    if (!admob || !admob.InterstitialAd) {
+      _roundsSinceAd = 0;
+      _lastAdTs = Date.now();
+      showWebAd(done);
+      return;
+    }
 
     // Aucune annonce prête → on n'attend PAS
     if (!_loaded) { done(); preload(); return; }
 
     // Annonce prête → affichage
+    _roundsSinceAd = 0;
+    _lastAdTs = Date.now();
     _currentDone = done;
     _safetyTimer = setTimeout(() => finishAd("délai max"), SAFETY_MS);
     try {

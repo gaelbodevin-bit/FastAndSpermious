@@ -43,7 +43,8 @@ ctx.drawImage(
     ctx.fillStyle = "#fff";
     ctx.font = "bold 18px sans-serif";
     ctx.fillText(timeLeft + "s", 10, 24);
-    ctx.fillText("Score: " + Math.round(sperm.dist), 10, 48);
+    const label = (typeof t === "function") ? t("hudScore") : "Score:";
+    ctx.fillText(label + " " + Math.round(sperm.dist), 10, 48);
     ctx.restore();
   }
 

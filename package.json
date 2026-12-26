@@ -17,9 +17,9 @@
     "game"
   ],
   "devDependencies": {
+    "admob-plus-cordova": "^1.28.0",
     "cordova-android": "^14.0.1",
     "cordova-plugin-googleplus": "^8.5.2",
-    "admob-plus-cordova": "^1.28.0",
     "cordova-plugin-purchase": "^13.11.1"
   },
   "cordova": {
@@ -34,8 +34,13 @@
       "admob-plus-cordova": {
         "APP_ID_ANDROID": "ca-app-pub-1631547194835241~5319870661"
       },
-      "cordova-plugin-purchase": {}
+      "cordova-plugin-purchase": {},
+      "cordova-plugin-consent": {
+        "UMP_VERSION": "3.1.0"
+      }
     }
   },
-  "dependencies": {}
+  "dependencies": {
+    "cordova-plugin-consent": "3.0.0-alpha.9"
+  }
 }

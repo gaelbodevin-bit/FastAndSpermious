@@ -3,19 +3,56 @@
     "scores": {
       "$level": {
         ".read": true,
-        ".write": "auth != null"
+        ".write": false
       }
     },
     "leaderboards": {
       "$level": {
         ".read": true,
-        ".write": "auth != null"
+        ".indexOn": [
+          "score"
+        ],
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && ($level === '15' || $level === '30' || $level === '60')",
+          ".validate": "newData.hasChildren(['name', 'score', 'ts'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20 && !newData.val().matches(/[<>]/)"
+          },
+          "score": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && (($level === '15' && newData.val() <= 2500) || ($level === '30' && newData.val() <= 5000) || ($level === '60' && newData.val() <= 10000))"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "uid": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     },
     "leaderboard_total": {
       ".read": true,
+      ".indexOn": [
+        "score"
+      ],
       "$uid": {
-        ".write": "$uid === auth.uid"
+        ".write": "auth != null && $uid === auth.uid",
+        ".validate": "newData.hasChildren(['name', 'score', 'ts'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20 && !newData.val().matches(/[<>]/)"
+        },
+        "score": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "ts": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "players": {
@@ -39,7 +76,9 @@
       }
     },
     "purchaseTokens": {
-      ".indexOn": ["uid"],
+      ".indexOn": [
+        "uid"
+      ],
       ".read": false,
       ".write": false
     }

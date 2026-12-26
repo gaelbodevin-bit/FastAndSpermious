@@ -49,13 +49,11 @@
 
       try { localStorage.setItem("googleLinked", "1"); } catch (e) {}
 
-      // Nom joueur par défaut = nom Google
-      if (result.user.displayName) {
-        localStorage.setItem("playerName", result.user.displayName);
-      }
+      ensureDefaultPseudo(result.user);
 
       updateAuthUI();        // connecté tout de suite
       refreshPurchases();    // Premium + skins achetés en arrière-plan (ne bloque pas)
+      if (typeof window.onPlayerSignedIn === "function") window.onPlayerSignedIn();   // fusion de la progression jouée en invité
 
       return { ok: true, user: result.user };
     } catch (e) {
@@ -76,7 +74,22 @@
     }
     window.authUser  = null;
     window.isPremium = false;
+    window._syncedUid = null;
     updateAuthUI();
+  }
+
+  // Pseudo du classement : "Prénom N." par défaut (jamais le nom complet),
+  // conservé si le joueur en a déjà choisi un.
+  function ensureDefaultPseudo(user) {
+    try {
+      const cur = (typeof sanitizePlayerName === "function") ? sanitizePlayerName(localStorage.getItem("playerName") || "") : "";
+      // Ancien comportement : le nom Google complet était enregistré tel quel → on le raccourcit
+      const full = user && user.displayName ? user.displayName.trim() : "";
+      if (!cur || (full && cur === full && full.indexOf(" ") > 0)) {
+        const p = (typeof defaultPseudoFrom === "function") ? defaultPseudoFrom(full) : "";
+        if (p) localStorage.setItem("playerName", p);
+      }
+    } catch (e) {}
   }
 
   /* -------------------------------------------------------
@@ -154,13 +167,15 @@
     const userLabel = document.getElementById("userLabel");
     if (userLabel) {
       if (window.authUser) {
-        const name = window.authUser.displayName || window.authUser.email || "";
+        const name = (typeof getPlayerPseudo === "function") ? getPlayerPseudo() : (window.authUser.displayName || "");
         userLabel.innerHTML =
-          `<span class="user-name">${name}</span>` +
+          `<span class="user-name">${escapeHtml(name)}</span>` +
           `<button class="profile-btn" onclick="openProfile()" aria-label="Profil">👤</button>`;
       } else {
+        // Invité : connexion facultative + accès au profil (fond, infos légales, choix pub)
         userLabel.innerHTML =
-          `<button class="login-btn-menu" onclick="handleLoginGoogle()">${t("loginGoogle")}</button>`;
+          `<button class="login-btn-menu" onclick="handleLoginGoogle()">${t("loginGoogle")}</button>` +
+          `<button class="profile-btn" onclick="openProfile()" aria-label="Profil">👤</button>`;
       }
     }
   }
@@ -184,8 +199,10 @@
       if (window.authUser && window.authUser.uid === u.uid) return;
       window.authUser = u;
       try { localStorage.setItem("googleLinked", "1"); } catch (e) {}
+      ensureDefaultPseudo(u);
       updateAuthUI();
       refreshPurchases();    // en arrière-plan
+      if (typeof window.onPlayerSignedIn === "function") window.onPlayerSignedIn();
       log("✓ Session Google restaurée (" + how + ") :", u.displayName);
     };
 
@@ -201,8 +218,8 @@
       if (wasFirst && localStorage.getItem("googleLinked") === "1") silentLogin(auth);
     });
 
-    // Pas de blocage : le menu reste accessible, la connexion est demandée
-    // au moment de lancer un niveau.
+    // Pas de blocage : le jeu est jouable en invité ; la connexion est proposée
+    // pour le classement, les achats et la sauvegarde en ligne.
     updateAuthUI();
   }
 
@@ -219,8 +236,10 @@
       const r = await auth.signInWithCredential(cred);
       if (r && r.user && !window.authUser) {
         window.authUser = r.user;
+        ensureDefaultPseudo(r.user);
         updateAuthUI();
         refreshPurchases();
+        if (typeof window.onPlayerSignedIn === "function") window.onPlayerSignedIn();
       }
       log("✓ Reconnexion Google silencieuse");
     } catch (e) {

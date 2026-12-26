@@ -437,20 +437,37 @@ h1, h2 { font-family: var(--font-display); font-weight: 700; }
 }
 #gameover h2 { margin: 0; font-size: 30px; }
 #gameover p#finalStats { margin: 0; font-size: 20px; color: var(--muted); }
-#gameover input#playerName {
-  padding: 12px 20px;
+#gameover { gap: 14px; }
+#gameover .go-line { margin: 0; font-size: 16px; min-height: 20px; color: var(--text); }
+#gameover .go-best.is-new { color: var(--cyan); font-weight: 700; }
+#gameover .go-rank { color: var(--muted); }
+#gameover .go-rank.is-top { color: #ffc46b; font-weight: 600; }
+#gameover .menu-btn { width: 260px; }
+#gameover .menu-btn:first-of-type { margin-top: 10px; }
+.menu-btn.primary {
+  border: none;
+  color: #06201f;
+  font-weight: 700;
+  background: var(--cyan);
+  box-shadow: 0 10px 24px -10px rgba(34,228,219,.7);
+}
+.menu-btn.primary:active { transform: scale(0.97); }
+
+/* Pseudo (profil) */
+.pseudo-card input {
+  width: 100%;
+  padding: 12px 16px;
   font-size: 17px;
   border-radius: 14px;
   border: 1px solid var(--glass-border);
   background: var(--glass);
   color: #fff;
   text-align: center;
-  width: 70%;
-  max-width: 300px;
   outline: none;
 }
-#gameover input#playerName:focus { border-color: var(--pink); }
-#gameover .menu-btn { width: 260px; }
+.pseudo-card input:focus { border-color: var(--cyan); }
+.pseudo-card .pseudo-hint { font-size: 13px; color: var(--muted); margin: 0; }
+.pseudo-card .pseudo-err { font-size: 13px; color: var(--pink); margin: 0; min-height: 16px; }
 #errorMsg { color: var(--pink); font-size: 14px; margin: 0; min-height: 20px; }
 
 #leaderboardSelect .leaderboard-tabs { flex-direction: row; }

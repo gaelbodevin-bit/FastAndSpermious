@@ -89,7 +89,32 @@ const LANG = {
     loginTitle: "Connecte-toi pour jouer",
     loginGoogle: "Se connecter avec Google",
     loginRequiredTitle: "Connexion requise",
-    loginRequiredText: "Connecte-toi avec Google pour jouer, sauvegarder ta progression et apparaître au classement."
+    loginRequiredText: "Connecte-toi avec Google pour acheter, sauvegarder ta progression et apparaître au classement.",
+    loginRankTitle: "Entre au classement",
+    loginRankText: "Connecte-toi avec Google pour enregistrer ton score, apparaître au classement et retrouver ta progression sur tous tes appareils.",
+    later: "Plus tard",
+    replay: "Rejouer",
+    goBestNew: "Nouveau record perso !",
+    goBest: "Ton record : {score}",
+    goRank: "{rank}e place du classement",
+    goRankFirst: "1re place du classement !",
+    goOutTop: "Hors top 10 (10e : {score})",
+    goGuest: "Connecte-toi pour enregistrer ton score",
+    goLogin: "Se connecter et enregistrer",
+    goSaving: "Enregistrement du score…",
+    goSaveError: "Score non enregistré (réseau)",
+    loading: "Chargement…",
+    lbEmpty: "Aucun score pour ce niveau.",
+    lbTotalRank: "Classement total : {rank}e / {count}",
+    hudScore: "Score :",
+    guest: "Invité",
+    guestSub: "Ta progression est enregistrée sur ce téléphone",
+    profilePseudo: "Modifier mon pseudo",
+    pseudoTitle: "Ton pseudo",
+    pseudoHint: "Visible par tous dans le classement (20 caractères max).",
+    pseudoSave: "Enregistrer",
+    pseudoInvalid: "Pseudo invalide",
+    adChoices: "Mes choix publicitaires"
   },
 
   en: {
@@ -172,7 +197,32 @@ const LANG = {
     loginTitle: "Sign in to play",
     loginGoogle: "Sign in with Google",
     loginRequiredTitle: "Sign-in required",
-    loginRequiredText: "Sign in with Google to play, save your progress and appear on the leaderboard."
+    loginRequiredText: "Sign in with Google to make purchases, save your progress and appear on the leaderboard.",
+    loginRankTitle: "Join the leaderboard",
+    loginRankText: "Sign in with Google to save your score, appear on the leaderboard and keep your progress on all your devices.",
+    later: "Later",
+    replay: "Play again",
+    goBestNew: "New personal best!",
+    goBest: "Your best: {score}",
+    goRank: "Rank #{rank} on the leaderboard",
+    goRankFirst: "#1 on the leaderboard!",
+    goOutTop: "Outside the top 10 (10th: {score})",
+    goGuest: "Sign in to save your score",
+    goLogin: "Sign in and save",
+    goSaving: "Saving your score…",
+    goSaveError: "Score not saved (network)",
+    loading: "Loading…",
+    lbEmpty: "No scores for this mode yet.",
+    lbTotalRank: "Overall rank: #{rank} / {count}",
+    hudScore: "Score:",
+    guest: "Guest",
+    guestSub: "Your progress is saved on this phone",
+    profilePseudo: "Change my nickname",
+    pseudoTitle: "Your nickname",
+    pseudoHint: "Shown to everyone on the leaderboard (20 characters max).",
+    pseudoSave: "Save",
+    pseudoInvalid: "Invalid nickname",
+    adChoices: "My ad choices"
   },
 
   es: {
@@ -255,7 +305,32 @@ const LANG = {
     loginTitle: "Inicia sesión para jugar",
     loginGoogle: "Iniciar sesión con Google",
     loginRequiredTitle: "Inicio de sesión requerido",
-    loginRequiredText: "Inicia sesión con Google para jugar, guardar tu progreso y aparecer en la clasificación."
+    loginRequiredText: "Inicia sesión con Google para comprar, guardar tu progreso y aparecer en la clasificación.",
+    loginRankTitle: "Entra en la clasificación",
+    loginRankText: "Inicia sesión con Google para guardar tu puntuación, aparecer en la clasificación y conservar tu progreso en todos tus dispositivos.",
+    later: "Más tarde",
+    replay: "Jugar otra vez",
+    goBestNew: "¡Nuevo récord personal!",
+    goBest: "Tu récord: {score}",
+    goRank: "Puesto {rank} de la clasificación",
+    goRankFirst: "¡Puesto 1 de la clasificación!",
+    goOutTop: "Fuera del top 10 (10.º: {score})",
+    goGuest: "Inicia sesión para guardar tu puntuación",
+    goLogin: "Iniciar sesión y guardar",
+    goSaving: "Guardando la puntuación…",
+    goSaveError: "Puntuación no guardada (red)",
+    loading: "Cargando…",
+    lbEmpty: "Todavía no hay puntuaciones en este modo.",
+    lbTotalRank: "Clasificación total: {rank}.º / {count}",
+    hudScore: "Puntos:",
+    guest: "Invitado",
+    guestSub: "Tu progreso se guarda en este teléfono",
+    profilePseudo: "Cambiar mi apodo",
+    pseudoTitle: "Tu apodo",
+    pseudoHint: "Visible para todos en la clasificación (20 caracteres máx.).",
+    pseudoSave: "Guardar",
+    pseudoInvalid: "Apodo no válido",
+    adChoices: "Mis opciones de anuncios"
   }
 };
 
@@ -277,11 +352,18 @@ function detectDeviceLanguage() {
     return langCode;
   }
   
-  // Langue par défaut si non supportée
-  return "fr";
+  // Langue par défaut si non supportée : anglais
+  return "en";
 }
 
-let currentLang = detectDeviceLanguage();
+// Langue choisie par le joueur (conservée entre deux lancements), sinon celle du téléphone
+let currentLang = (function () {
+  try {
+    const saved = localStorage.getItem("lang");
+    if (saved && ["fr", "en", "es"].includes(saved)) return saved;
+  } catch (e) {}
+  return detectDeviceLanguage();
+})();
 
 
 function t(key) {
@@ -292,6 +374,49 @@ function t(key) {
     return LANG.fr[key];
   }
   return key;
+}
+
+// Texte traduit avec variables : tf("goBest", { score: 1200 })
+function tf(key, vars) {
+  let s = t(key);
+  Object.keys(vars || {}).forEach((k) => { s = s.split("{" + k + "}").join(String(vars[k])); });
+  return s;
+}
+
+// Échappe un texte avant de l'insérer dans du HTML (pseudos du classement, etc.)
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[c]);
+}
+
+// Pseudo affichable au classement : 1 à 20 caractères, sans < > " ' & ni caractères de contrôle
+function sanitizePlayerName(raw) {
+  let s = String(raw == null ? "" : raw)
+    .replace(/[\u0000-\u001f\u007f<>"'&]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const max = (typeof GAME_CONFIG !== "undefined" && GAME_CONFIG.NAME_MAX) || 20;
+  if (s.length > max) s = s.slice(0, max).trim();
+  return s;
+}
+
+// Pseudo par défaut à partir du nom Google : "Prénom N." (évite d'afficher le nom complet)
+function defaultPseudoFrom(displayName) {
+  const parts = String(displayName || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "";
+  const first = parts[0];
+  const last = parts.length > 1 ? " " + parts[parts.length - 1].charAt(0).toUpperCase() + "." : "";
+  return sanitizePlayerName(first + last);
+}
+
+// Pseudo courant du joueur
+function getPlayerPseudo() {
+  let n = "";
+  try { n = localStorage.getItem("playerName") || ""; } catch (e) {}
+  n = sanitizePlayerName(n);
+  if (!n && window.authUser) n = defaultPseudoFrom(window.authUser.displayName);
+  return n || "Anonyme";
 }
 
 function setLang(lang) {
@@ -310,7 +435,7 @@ function setLang(lang) {
 
 const GAME_CONFIG = {
   // Numéro affiché en bas à droite du menu
-  VERSION: "1.1.6",
+  VERSION: "1.1.7",
   // Clé de reset des skins locaux (données de test). À changer UNIQUEMENT pour
   // forcer ce reset : la modifier efface les skins enregistrés sur les téléphones.
   DATA_VERSION: "2026.05.17",
@@ -322,7 +447,21 @@ const GAME_CONFIG = {
 
   // Physique
   SHAKE_THRESHOLD: 3,       // Seuil bas pour détecter les vrais mouvements
-  VELOCITY_DAMPING: 0.88,   // Amortissement plus fort pour descendre plus vite
+  VELOCITY_DAMPING: 0.88,   // Amortissement (par pas de 1/60 s)
+
+  // Score équitable : indépendant de la taille de l'écran et de sa fréquence (60/90/120 Hz).
+  // Vitesse exprimée en "unités par pas de 1/60 s" sur un écran de référence.
+  SHAKE_DIVISOR: 20,        // force de secousse -> vitesse
+  MAX_SPEED: 2.5,           // vitesse max (=> 150 pts/s au maximum)
+  // Plafonds acceptés par le serveur (règles Firebase) : MAX_SPEED x 60 x durée, +10 %
+  SCORE_CAPS: { 15: 2500, 30: 5000, 60: 10000 },
+
+  // Publicité : au plus une pub toutes les AD_EVERY_ROUNDS manches ET AD_MIN_GAP_MS
+  AD_EVERY_ROUNDS: 3,
+  AD_MIN_GAP_MS: 90000,
+
+  // Pseudo du classement
+  NAME_MAX: 20,
 
   // Mouvement
   SPERM_AMPLITUDE: 30,

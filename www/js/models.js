@@ -53,8 +53,8 @@ class PlayerState {
     } catch (e) {
       dbg("? Erreur sauvegarde locale PlayerState:", e);
     }
-    // Sync Firebase
-    if (typeof savePlayerData === "function") {
+    // Sync Firebase (uniquement si le joueur est connecte : en invite, tout reste local)
+    if (window.authUser && typeof savePlayerData === "function") {
       savePlayerData(this.totalScore, this.ownedSkins)
         .catch(e => dbg("? savePlayerData:", e));
     }
@@ -178,6 +178,10 @@ class GameState {
     this.sperm.angle = 0;
     this.sperm.amp = GAME_CONFIG.SPERM_AMPLITUDE;
 
+    this.shakeForce = 0;
+    this._shakeHold = 0;
+    this._shakeVal = 0;
+
     this.timeLeft = duration;
     this.run = true;
 
@@ -202,50 +206,53 @@ class GameState {
      UPDATE (PHYSIQUE + SCORE)
      ======================= */
 
-  update() {
+  update(dt) {
     if (!this.run) return;
+
+    // Pas de temps en "images a 60 Hz" : la physique ne depend plus de la frequence
+    // de l'ecran (60, 90 ou 120 Hz). Plafonne pour eviter un saut apres une pause.
+    const step = (typeof dt === "number" && dt > 0) ? dt : 1 / 60;
+    const f = Math.min(step * 60, 3);
 
     const halfH = this.frameH / 2;
 
     /* ---------- SHAKE / VITESSE ---------- */
+    // Une secousse captee "tient" 1/60 s : meme effet quelle que soit la frequence d'affichage
     if (this.shakeForce > 0) {
-      // ? Vitesse proportionnelle au mouvement, max limité
-      // Pour atteindre le haut en ~15s il faut ~H/15/60 px/frame
-      const targetMaxVy = (this.H * 0.65) / (this.timeLeft * 60 + 1);
-      const force = Math.min(this.shakeForce / 20, targetMaxVy * 3);
-      this.sperm.vy = Math.max(this.sperm.vy, force);
+      this._shakeVal = Math.min(this.shakeForce / GAME_CONFIG.SHAKE_DIVISOR, GAME_CONFIG.MAX_SPEED);
+      this._shakeHold = 1;
       this.shakeForce = 0;
+    }
+    if (this._shakeHold > 0) {
+      this.sperm.vy = Math.max(this.sperm.vy, this._shakeVal);
+      this._shakeHold -= f;
     } else {
-      this.sperm.vy *= GAME_CONFIG.VELOCITY_DAMPING;
+      this.sperm.vy *= Math.pow(GAME_CONFIG.VELOCITY_DAMPING, f);
     }
 
-    /* ---------- SCORE (INDPENDANT DU Y) ---------- */
+    /* ---------- SCORE (INDEPENDANT DE L'ECRAN) ---------- */
     if (this.sperm.vy > 0) {
-      this.sperm.dist += this.sperm.vy;
+      this.sperm.dist += this.sperm.vy * f;
     }
 
     /* ---------- MOUVEMENT VERTICAL VISUEL ---------- */
-    this.sperm.y -= this.sperm.vy;
-
-    // Clamp visuel uniquement
-    if (this.sperm.y < halfH) {
-      this.sperm.y = halfH;
-    }
-
-    if (this.sperm.y > this.H - halfH) {
-      this.sperm.y = this.H - halfH;
-    }
+    // La hauteur a l'ecran montre la progression vers le score maximum du mode :
+    // en bas au depart, tout en haut seulement pour une partie parfaite.
+    const maxDist = GAME_CONFIG.MAX_SPEED * 60 * (this.lastLevelPlayed || 15);
+    const startY = this.H * 0.75;
+    const topY = halfH;
+    this.sperm.y = startY - Math.min(1, this.sperm.dist / maxDist) * (startY - topY);
 
     /* ---------- ONDULATION HORIZONTALE ---------- */
-    this.sperm.angle += GAME_CONFIG.SPERM_WAVE_SPEED;
-    this.sperm.amp *= 0.995; // micro amortissement continu
+    this.sperm.angle += GAME_CONFIG.SPERM_WAVE_SPEED * f;
+    this.sperm.amp *= Math.pow(0.995, f); // micro amortissement continu
 
     this.sperm.x =
       this.W / 2 + Math.sin(this.sperm.angle) * this.sperm.amp;
 
     /* ---------- ANIMATION SPRITE ---------- */
     this.frame =
-      (this.frame + GAME_CONFIG.FRAME_ANIMATION_SPEED) %
+      (this.frame + GAME_CONFIG.FRAME_ANIMATION_SPEED * f) %
       Math.max(this.frames, 1);
   }
 
@@ -260,6 +267,8 @@ class GameState {
   }
 
   getFinalScore() {
-    return Math.round(this.sperm.dist);
+    const caps = GAME_CONFIG.SCORE_CAPS || {};
+    const cap = caps[this.lastLevelPlayed] || Infinity;
+    return Math.min(Math.round(this.sperm.dist), cap);
   }
 }

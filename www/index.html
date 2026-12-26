@@ -204,11 +204,12 @@
   <div id="gameover" class="panel">
     <h2 id="gameoverTitle"></h2>
     <p id="finalStats"></p>
+    <p id="goBest" class="go-line go-best"></p>
+    <p id="goRank" class="go-line go-rank"></p>
 
-    <input id="playerName" placeholder="Name">
-    <p id="errorMsg"></p>
-
-    <button id="submitBtn" class="menu-btn" onclick="submitScore()">Send</button>
+    <button id="replayBtn" class="menu-btn primary" onclick="replayGame()">Rejouer</button>
+    <button id="goLoginBtn" class="menu-btn" onclick="loginFromGameOver()" style="display:none;"></button>
+    <button id="goLbBtn" class="menu-btn" onclick="openLeaderboard()">Classement</button>
     <button id="menuFromGameBtn" class="menu-btn" onclick="backToMenu()">Menu</button>
   </div>
 

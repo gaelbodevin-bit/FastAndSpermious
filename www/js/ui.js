@@ -71,7 +71,8 @@ function applyLang() {
     btn60lbl: "diffHard",
     btnLeaderboard: "leaderboard",
     btnShop: "shop",
-    submitBtn: "send",
+    replayBtn: "replay",
+    goLbBtn: "leaderboard",
     gameoverTitle: "gameOver",
     menuFromGameBtn: "menu",
     shopTitle: "shopTitle",
@@ -175,57 +176,57 @@ function loadLeaderboardForLevel(level) {
   if (title) title.innerText = `${t("leaderboardTitle")} ${level}s`;
 
   const scoresDiv = document.getElementById("scores");
-  scoresDiv.innerText = "Chargement�";
+  scoresDiv.innerText = t("loading");
 
-  // ✅ Afficher le score perso du joueur
+  const myUid = window.authUser ? window.authUser.uid : null;
+  const playerTotal = window.game?.playerState?.totalScore || 0;
+
+  // ✅ Score total du joueur (+ sa place au classement total s'il est connecté)
   const myScoreDiv = document.getElementById("myScore");
-  if (myScoreDiv && window.game) {
-    const totalScore = window.game.playerState.totalScore;
+  if (myScoreDiv) {
     myScoreDiv.innerHTML = `
       <div class="my-score-card">
-        <div class="msc-label">${t("myTotalScore") || "Mon score total"}</div>
+        <div class="msc-label">${escapeHtml(t("myTotalScore"))}</div>
         <div class="msc-row">
-          <span class="msc-value">${totalScore.toLocaleString()}</span>
+          <span class="msc-value">${playerTotal.toLocaleString()}</span>
           <span id="totalRankValue" class="msc-rank"></span>
         </div>
       </div>
     `;
   }
 
-  const savedName = localStorage.getItem("playerName") || "";
-  const playerTotal = window.game?.playerState?.totalScore || 0;
+  const totalP = (myUid && window.game.leaderboardManager.loadTotalLeaderboard)
+    ? window.game.leaderboardManager.loadTotalLeaderboard()
+    : Promise.resolve([]);
 
-  // ✅ Charger la position dans le classement total
-  if (savedName && window.game.leaderboardManager.loadTotalLeaderboard) {
-    window.game.leaderboardManager.loadTotalLeaderboard().then(totalList => {
-      const rankEl = document.getElementById("totalRankValue");
-      if (!rankEl || !totalList || totalList.length === 0) return;
-      const rank = totalList.findIndex(s => s.name === savedName) + 1;
-      if (rank > 0) rankEl.innerText = "#" + rank + " / " + totalList.length;
-    });
-  }
+  totalP.then((totalList) => {
+    const rankEl = document.getElementById("totalRankValue");
+    if (!rankEl || !totalList || !totalList.length || !myUid) return;
+    const rank = totalList.findIndex((s) => s.uid === myUid) + 1;
+    if (rank > 0) rankEl.innerText = "#" + rank + " / " + totalList.length;
+  });
 
-  window.game.leaderboardManager.loadTopScores(level).then(list => {
+  window.game.leaderboardManager.loadTopScores(level).then((list) => {
     if (!list || list.length === 0) {
-      scoresDiv.innerHTML = "<p>Aucun score pour ce niveau.</p>";
+      scoresDiv.innerHTML = `<p>${escapeHtml(t("lbEmpty"))}</p>`;
     } else {
       scoresDiv.innerHTML = list
         .map((s, i) => {
-          const isMe = savedName && s.name === savedName;
+          const isMe = myUid && s.uid === myUid;
           const style = isMe ? "color:#ff4ca3; font-weight:bold;" : "";
-          return `<p style="${style}">${i + 1}. ${s.name || "?"} - ${s.score}</p>`;
+          return `<p style="${style}">${i + 1}. ${escapeHtml(s.name || "?")} - ${Number(s.score) || 0}</p>`;
         })
         .join("");
     }
 
     // ✅ Position dans le classement total
-    window.game.leaderboardManager.loadTotalLeaderboard().then(totalList => {
-      if (!totalList || totalList.length === 0 || !savedName) return;
-      const rank = totalList.findIndex(s => s.name === savedName) + 1;
+    totalP.then((totalList) => {
+      if (!totalList || !totalList.length || !myUid) return;
+      const rank = totalList.findIndex((s) => s.uid === myUid) + 1;
       if (rank > 0) {
         scoresDiv.innerHTML += `
           <div style="border-top:1px solid rgba(255,76,163,0.3); margin-top:16px; padding-top:14px; color:#ff74c5; text-align:center; font-size:15px;">
-            Classement total : ${rank}e / ${totalList.length}<br>
+            ${escapeHtml(tf("lbTotalRank", { rank, count: totalList.length }))}<br>
             <span style="color:#fff; font-size:18px; font-weight:bold;">${playerTotal.toLocaleString()} pts</span>
           </div>`;
       }
@@ -413,7 +414,7 @@ function openSkinPreview(skinId) {
       <div class="skin-preview-content">
         <img id="skinPreviewImg" src="" alt="">
         <div id="skinPreviewName"></div>
-        <button class="menu-btn" onclick="closeSkinPreview()">Fermer</button>
+        <button class="menu-btn" id="skinPreviewClose" onclick="closeSkinPreview()"></button>
       </div>
     `;
     modal.addEventListener("click", (e) => {
@@ -424,6 +425,8 @@ function openSkinPreview(skinId) {
 
   document.getElementById("skinPreviewImg").src = skin.preview || skin.img || "";
   document.getElementById("skinPreviewName").innerText = name;
+  const closeBtn = document.getElementById("skinPreviewClose");
+  if (closeBtn) closeBtn.innerText = t("close");
   modal.style.display = "flex";
 }
 
@@ -436,7 +439,10 @@ function closeSkinPreview() {
    GAME OVER
    =========================================================== */
 
-function showGameOver(finalScore) {
+// info : { score, level, best, isPersonalBest, guest, saved, error, rank, top10Score }
+function showGameOver(info) {
+  if (typeof info !== "object" || info === null) info = { score: Number(info) || 0 };
+  window._lastGameOver = info;
   hidePanels();
 
   // ? Cacher le canvas de jeu (z-index 40 cachait le panel gameover z-index 20)
@@ -444,53 +450,121 @@ function showGameOver(finalScore) {
   if (canvas) canvas.style.display = "none";
 
   const stats = document.getElementById("finalStats");
-  if (stats) stats.innerText = t("distance") + finalScore;
+  if (stats) stats.innerText = t("distance") + (info.score || 0);
 
-  const err = document.getElementById("errorMsg");
-  if (err) err.style.display = "none";
-
-  const btn = document.getElementById("submitBtn");
-  if (btn) {
-    btn.disabled = false;
-    btn.innerText = t("send");
+  // Record perso
+  const bestEl = document.getElementById("goBest");
+  if (bestEl) {
+    const isNew = !!info.isPersonalBest && info.score > 0;
+    bestEl.innerText = isNew ? t("goBestNew") : (info.best ? tf("goBest", { score: info.best }) : "");
+    bestEl.classList.toggle("is-new", isNew);
   }
 
+  // Place au classement / invitation à se connecter
+  const rankEl = document.getElementById("goRank");
+  const loginBtn = document.getElementById("goLoginBtn");
+  let rankTxt = "";
+  let isTop = false;
+  if (info.guest) {
+    rankTxt = t("goGuest");
+  } else if (info.error) {
+    rankTxt = t("goSaveError");
+  } else if (info.rank) {
+    rankTxt = info.rank === 1 ? t("goRankFirst") : tf("goRank", { rank: info.rank });
+    isTop = true;
+  } else if (info.top10Score) {
+    rankTxt = tf("goOutTop", { score: info.top10Score });
+  }
+  if (rankEl) {
+    rankEl.innerText = rankTxt;
+    rankEl.classList.toggle("is-top", isTop);
+  }
+  if (loginBtn) {
+    loginBtn.innerText = t("goLogin");
+    loginBtn.style.display = info.guest ? "block" : "none";
+  }
+
+  applyLang();
   document.getElementById("gameover").style.display = "flex";
 }
 
-async function submitScore() {
-  if (!window.game) return;
+// Invité : connexion depuis l'écran de fin, puis enregistrement de la partie qu'il vient de jouer
+async function loginFromGameOver() {
+  if (typeof handleLoginGoogle !== "function") return;
+  const r = await handleLoginGoogle();
+  if (!r || !r.ok || !window.game) return;
+  const info = window._lastGameOver || {};
+  const rankEl = document.getElementById("goRank");
+  if (rankEl) rankEl.innerText = t("goSaving");
+  const loginBtn = document.getElementById("goLoginBtn");
+  if (loginBtn) loginBtn.style.display = "none";
+  // La fusion de la progression envoie aussi les records perso joués en invité
+  if (typeof window.onPlayerSignedIn === "function") await window.onPlayerSignedIn();
+  const res = await window.game.leaderboardManager.saveScore(getPlayerPseudo(), info.score || 0, info.level || 15);
+  showGameOver(Object.assign({}, info, {
+    guest: false,
+    error: !(res && res.ok),
+    rank: res && res.rank,
+    top10Score: res && res.top10Score,
+    best: Math.max(info.best || 0, (res && res.best) || 0),
+  }));
+}
 
-  const btn = document.getElementById("submitBtn");
-  const err = document.getElementById("errorMsg");
+/* ===========================================================
+   BOUTON RETOUR ANDROID
+   - ferme d'abord la fenêtre ouverte,
+   - abandonne une partie en cours,
+   - revient au menu depuis un écran,
+   - quitte l'appli depuis le menu.
+   =========================================================== */
+function _isShown(el) {
+  if (!el) return false;
+  if (el.classList && el.classList.contains("hidden")) return false;
+  return getComputedStyle(el).display !== "none";
+}
 
-  btn.innerText = t("send") + "�";
-  btn.disabled = true;
-  err.style.display = "none";
+function onBackButton(e) {
+  if (e && typeof e.preventDefault === "function") e.preventDefault();
 
-  const name =
-    (document.getElementById("playerName").value || "Anonyme").trim();
+  // Intro ou pub de démonstration : on ne fait rien
+  if (document.getElementById("studio-intro")) return;
+  if (_isShown(document.getElementById("adOverlay"))) return;
 
-  const score = window.game.state.getFinalScore();
-  const level = window.game.state.lastLevelPlayed;
+  // 1) Fenêtres (de la plus "haute" à la plus basse)
+  const modals = [
+    ["deleteModal",        () => window.closeDeleteAccount && closeDeleteAccount()],
+    ["pseudoModal",        () => window.closePseudo && closePseudo()],
+    ["bgModal",            () => window.closeBgSelector && closeBgSelector()],
+    ["skinPreviewModal",   () => closeSkinPreview()],
+    ["skinsInfoModal",     () => document.getElementById("skinsInfoModal").classList.add("hidden")],
+    ["loginRequiredModal", () => window.closeLoginRequired && closeLoginRequired()],
+    ["profileModal",       () => window.closeProfile && closeProfile()],
+  ];
+  for (const [id, close] of modals) {
+    if (_isShown(document.getElementById(id))) { close(); return; }
+  }
 
-  const res =
-    await window.game.leaderboardManager.saveScore(name, score, level);
-
-  if (!res.ok) {
-    err.innerText = res.err || "Erreur Firebase";
-    err.style.display = "block";
-    btn.disabled = false;
-    btn.innerText = t("send");
+  // 2) Partie en cours (ou compte à rebours) : abandon sans score
+  if (window.game && typeof window.game.isPlaying === "function" && window.game.isPlaying()) {
+    window.game.abort();
     return;
   }
 
-  // ✅ Sauvegarder le score total dans le classement général
-  const totalScore = window.game.playerState.totalScore;
-  window.game.leaderboardManager.saveTotalScore(name, totalScore);
+  // 3) Écrans : retour au menu
+  const panels = ["legalPanel", "leaderboard", "leaderboardSelect", "gameover", "shop"];
+  if (panels.some((id) => _isShown(document.getElementById(id)))) {
+    if (_isShown(document.getElementById("legalPanel")) && window.closeLegal) closeLegal();
+    else backToMenu();
+    return;
+  }
 
-  openLeaderboard();
+  // 4) Menu : quitter l'appli
+  if (navigator.app && typeof navigator.app.exitApp === "function") navigator.app.exitApp();
 }
+
+document.addEventListener("deviceready", () => {
+  document.addEventListener("backbutton", onBackButton, false);
+}, false);
 
 /* =======================
    INIT
