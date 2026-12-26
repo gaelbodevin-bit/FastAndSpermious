@@ -50,6 +50,9 @@
     <!-- DEV ONLY (mettre false en release) -->
     <preference name="AndroidWebViewDebuggingEnabled" value="true" />
     <preference name="AndroidInsecureFileModeEnabled" value="true" />
+    <!-- Plugins en Kotlin (admob-plus-cordova, cordova-plugin-consent) : sans cette
+         preference, leur code natif n'est pas compile et les pubs ne marchent pas -->
+    <preference name="GradlePluginKotlinEnabled" value="true" />
 
     <!-- =============================== -->
     <!--            ANDROID              -->
