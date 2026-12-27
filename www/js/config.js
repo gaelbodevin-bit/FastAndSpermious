@@ -115,6 +115,8 @@ const LANG = {
     pseudoSave: "Enregistrer",
     pseudoInvalid: "Pseudo invalide",
     adChoices: "Mes choix publicitaires",
+    shakeHint: "Secoue ton téléphone !",
+    shakeTip: "Secoue ton téléphone pour avancer !",
     bonusWatch: "Voir une pub : +{score} pts",
     bonusPremium: "Bonus Premium : +{score} pts",
     bonusDone: "+{score} points bonus pour tes skins !",
@@ -228,6 +230,8 @@ const LANG = {
     pseudoSave: "Save",
     pseudoInvalid: "Invalid nickname",
     adChoices: "My ad choices",
+    shakeHint: "Shake your phone!",
+    shakeTip: "Shake your phone to move forward!",
     bonusWatch: "Watch an ad: +{score} pts",
     bonusPremium: "Premium bonus: +{score} pts",
     bonusDone: "+{score} bonus points for your skins!",
@@ -341,6 +345,8 @@ const LANG = {
     pseudoSave: "Guardar",
     pseudoInvalid: "Apodo no válido",
     adChoices: "Mis opciones de anuncios",
+    shakeHint: "¡Agita tu teléfono!",
+    shakeTip: "¡Agita tu teléfono para avanzar!",
     bonusWatch: "Ver un anuncio: +{score} pts",
     bonusPremium: "Bono Premium: +{score} pts",
     bonusDone: "¡+{score} puntos extra para tus skins!",
@@ -476,6 +482,10 @@ const GAME_CONFIG = {
   // Publicité : au plus une pub toutes les AD_EVERY_ROUNDS manches ET AD_MIN_GAP_MS
   AD_EVERY_ROUNDS: 3,
   AD_MIN_GAP_MS: 90000,
+
+  // Consigne "Secoue ton téléphone" : rappelée en partie si le score n'avance pas
+  SHAKE_REMIND_MS: 2500,    // délai sans progrès avant le rappel
+  SHAKE_TIP_SCORE: 30,      // en dessous, l'écran de fin rappelle comment jouer
 
   // Pseudo du classement
   NAME_MAX: 20,

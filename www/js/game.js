@@ -157,6 +157,9 @@ class Game {
     // ✅ Lancer une preview (affiche le perso pendant délai + countdown)
     this.startPreviewLoop();
 
+    // Consigne affichée pendant toute la préparation (délai + compte à rebours)
+    this.showShakeHint(true);
+
     // Jeton de partie : une partie abandonnée (bouton retour) ne doit pas démarrer ensuite
     const token = ++this._runToken;
     this._starting = true;
@@ -171,10 +174,32 @@ class Game {
         this.stopPreviewLoop();
         this.state.reset(duration);
         this.state.run = true;
+        this.showShakeHint(false);
+        this._progressDist = 0;
+        this._progressTs = performance.now();
         this._lastFrameTs = 0;
         this.loop();
       });
     }, 2000);
+  }
+
+  // Consigne "Secoue ton téléphone !"
+  showShakeHint(on) {
+    const el = document.getElementById("shakeHint");
+    if (!el || el.classList.contains("show") === !!on) return;
+    if (on) document.getElementById("shakeHintText").textContent = t("shakeHint");
+    el.classList.toggle("show", !!on);
+  }
+
+  // En partie : rappel si le score n'avance plus, masqué dès que le joueur secoue
+  updateShakeReminder(now) {
+    if (this.state.sperm.dist - this._progressDist >= 3) {
+      this._progressDist = this.state.sperm.dist;
+      this._progressTs = now;
+      this.showShakeHint(false);
+    } else if (now - this._progressTs > GAME_CONFIG.SHAKE_REMIND_MS) {
+      this.showShakeHint(true);
+    }
   }
 
   // Partie en cours (ou en préparation : délai + compte à rebours)
@@ -186,6 +211,7 @@ class Game {
   abort() {
     this._runToken++;
     this._starting = false;
+    this.showShakeHint(false);
     if (this._startTimer) { clearTimeout(this._startTimer); this._startTimer = null; }
     if (this._countdownInterval) { clearInterval(this._countdownInterval); this._countdownInterval = null; }
     const cd = document.getElementById("countdown");
@@ -224,6 +250,7 @@ class Game {
     this._lastFrameTs = now;
 
     this.state.update(dt);
+    this.updateShakeReminder(now);
     this.renderer.render();
     this.animationFrameId = requestAnimationFrame(() => this.loop());
   }
@@ -236,6 +263,7 @@ class Game {
     }
 
     this.state.stop();
+    this.showShakeHint(false);
     this.playSound("timeout");
     this.onGameOver();
   }

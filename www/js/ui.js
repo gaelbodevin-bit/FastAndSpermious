@@ -460,6 +460,11 @@ function showGameOver(info) {
     const isNew = !!info.isPersonalBest && info.score > 0;
     bestEl.innerText = isNew ? t("goBestNew") : (info.best ? tf("goBest", { score: info.best }) : "");
     bestEl.classList.toggle("is-new", isNew);
+    // Score quasi nul : le joueur n'a sans doute pas compris qu'il faut secouer
+    if ((info.score || 0) < GAME_CONFIG.SHAKE_TIP_SCORE) {
+      bestEl.innerText = t("shakeTip");
+      bestEl.classList.add("is-new");
+    }
   }
 
   // Place au classement / invitation à se connecter

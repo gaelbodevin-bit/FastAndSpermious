@@ -162,6 +162,18 @@
 <!-- =============================== -->
 <div id="countdown" class="countdown" style="display:none;"></div>
 
+  <!-- Consigne de jeu : avant le départ, puis en rappel si le score n'avance pas -->
+  <div id="shakeHint" class="shake-hint" aria-live="polite">
+    <svg class="shake-phone" viewBox="0 0 80 64" width="96" height="77" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+      <g class="shake-phone-body">
+        <rect x="26" y="6" width="28" height="52" rx="6"/>
+        <path d="M37 51h6"/>
+      </g>
+      <path d="M16 20c-4 8-4 16 0 24M7 16c-6 11-6 21 0 32M64 20c4 8 4 16 0 24M73 16c6 11 6 21 0 32"/>
+    </svg>
+    <span id="shakeHintText"></span>
+  </div>
+
   <!-- =============================== -->
   <!--     CLASSEMENT : SÉLECTION      -->
   <!-- =============================== -->

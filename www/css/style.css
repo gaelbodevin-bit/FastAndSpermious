@@ -588,6 +588,39 @@ h1, h2 { font-family: var(--font-display); font-weight: 700; }
 }
 .countdown.pop { animation: popCountdown .22s ease-out; }
 
+/* Consigne "Secoue ton téléphone" */
+.shake-hint {
+  position: fixed;
+  top: 15%; left: 0; right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 26px;
+  color: #fff;
+  text-shadow: 0 2px 12px rgba(0,0,0,.7);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s ease, visibility .25s;
+  pointer-events: none;
+  z-index: 60;
+}
+.shake-hint.show { opacity: 1; visibility: visible; }
+.shake-phone { color: var(--cyan); }
+.shake-phone-body { transform-origin: 40px 32px; }
+.shake-hint.show .shake-phone-body { animation: shakePhone .5s ease-in-out infinite; }
+@keyframes shakePhone {
+  0%, 100% { transform: rotate(-14deg); }
+  50%      { transform: rotate(14deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shake-hint.show .shake-phone-body { animation: none; }
+}
+
 /* ==========================================================================
    DIVERS
    ========================================================================== */
