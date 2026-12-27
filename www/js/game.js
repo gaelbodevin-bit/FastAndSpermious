@@ -151,11 +151,8 @@ class Game {
     this.state.sperm.y = this.state.H * 0.75;
     this.state.sperm.dist = 0;
 
-    // ✅ Forcer la taille du canvas (évite reset contexte 2D)
-    this.canvas.width  = window.innerWidth;
-    this.canvas.height = window.innerHeight;
-    this.state.W = this.canvas.width;
-    this.state.H = this.canvas.height;
+    // Taille du canvas fixée avant la partie (évite un reset du contexte 2D en cours de jeu)
+    this.state.resize();
 
     // ✅ Lancer une preview (affiche le perso pendant délai + countdown)
     this.startPreviewLoop();

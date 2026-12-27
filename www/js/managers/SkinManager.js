@@ -90,7 +90,7 @@ class SkinManager {
         ? (window.paidSkins || []).includes(skin.id)
         : (this.playerState.ownedSkins.includes(skin.id) || skin.type === "always"),
       equipped: skin.id === this.playerState.equippedSkin,
-      canUnlock: skin.type === "score" && this.playerState.totalScore >= skin.requiredScore
+      canUnlock: skin.type === "score" && this.playerState.skinPoints() >= skin.requiredScore
     }));
   }
 
@@ -104,7 +104,7 @@ class SkinManager {
     }
 
     if (skin.type === "score") {
-      if (this.playerState.totalScore < skin.requiredScore) {
+      if (this.playerState.skinPoints() < skin.requiredScore) {
         return { ok: false, err: "Score insuffisant" };
       }
       this.playerState.ownSkin(skinId);

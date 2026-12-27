@@ -65,9 +65,35 @@
   }
 
   function resize() {
-    W = canvas.width = window.innerWidth;
-    H = canvas.height = window.innerHeight;
+    W = window.innerWidth;
+    H = window.innerHeight;
+    applyScale();
     seedTheme();
+  }
+
+  // Résolution du dessin : nette sur les écrans haute densité, abaissée
+  // automatiquement si le téléphone ne suit pas (voir checkSpeed)
+  let scale = 0;
+  function applyScale() {
+    if (!scale) {
+      const max = (typeof GAME_CONFIG !== "undefined" && GAME_CONFIG.BG_PIXEL_RATIO) || 2;
+      scale = Math.min(window.devicePixelRatio || 1, max);
+    }
+    canvas.width  = Math.round(W * scale);
+    canvas.height = Math.round(H * scale);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  }
+
+  // Moins de 45 images/s en moyenne sur 2 s → on revient à la résolution simple
+  let lastTs = 0, slowSum = 0, slowN = 0;
+  function checkSpeed(ts) {
+    const d = ts - lastTs;
+    lastTs = ts;
+    if (scale <= 1 || d <= 0 || d > 250) return;   // déjà au minimum, ou retour d'arrière-plan
+    slowSum += d; slowN++;
+    if (slowSum < 2000) return;
+    if (slowSum / slowN > 22) { scale = 1; applyScale(); log("bg : résolution réduite (fluidité)"); }
+    slowSum = 0; slowN = 0;
   }
 
   function setBgTheme(id) {
@@ -177,7 +203,8 @@
 
   const RENDERERS = { nebula: drawNebula, void: drawVoid, fire: drawFire, clouds: drawClouds, liquid: drawLiquid };
 
-  function loop() {
+  function loop(ts) {
+    checkSpeed(ts || 0);
     t++;
     ctx.clearRect(0, 0, W, H);
     (RENDERERS[theme] || drawNebula)();

@@ -452,6 +452,14 @@ h1, h2 { font-family: var(--font-display); font-weight: 700; }
   box-shadow: 0 10px 24px -10px rgba(34,228,219,.7);
 }
 .menu-btn.primary:active { transform: scale(0.97); }
+#gameover #goBonus:empty { display: none; }
+.menu-btn.bonus {
+  white-space: normal;
+  padding-left: 12px; padding-right: 12px;
+  border: 1px solid rgba(255,196,107,.7);
+  color: #ffc46b;
+  font-weight: 700;
+}
 
 /* Pseudo (profil) */
 .pseudo-card input {

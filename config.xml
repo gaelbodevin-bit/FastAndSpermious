@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <widget
     id="com.fast.spermious"
-    version="1.1.8"
+    version="1.1.9"
     xmlns="http://www.w3.org/ns/widgets"
     xmlns:cdv="http://cordova.apache.org/ns/1.0">
 
@@ -95,13 +95,11 @@
     <!--            PLUGINS              -->
     <!-- =============================== -->
     <!-- Connexion Google (Firebase Auth) -->
-    <plugin name="cordova-plugin-googleplus" spec="^8.5.2">
-        <variable name="REVERSED_CLIENT_ID" value="com.googleusercontent.apps.791766983410-auisv28tqpmqk0qfrl6rftth5pdlou2t" />
-        <variable name="WEB_APPLICATION_CLIENT_ID" value="791766983410-auisv28tqpmqk0qfrl6rftth5pdlou2t.apps.googleusercontent.com" />
-    </plugin>
+    <!-- Module maison (Android Credential Manager), code dans local-plugins/ -->
+    <plugin name="cordova-plugin-fas-google-signin" spec="file:local-plugins/cordova-plugin-fas-google-signin" />
 
     <!-- Publicite interstitielle -->
-    <plugin name="admob-plus-cordova" spec="^1.28.0">
+    <plugin name="admob-plus-cordova" spec="2.0.0-alpha.19">
         <!-- App ID AdMob (Fast and Spermious) -->
         <variable name="APP_ID_ANDROID" value="ca-app-pub-1631547194835241~5319870661" />
     </plugin>

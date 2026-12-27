@@ -288,8 +288,10 @@ function refreshShopUI() {
 
   if (!statsEl || !listEl) return;
 
+  const ps = window.game.playerState;
   statsEl.innerText =
-    `${t("shopTotalScore")} ${window.game.playerState.totalScore}`;
+    `${t("shopTotalScore")} ${ps.skinPoints().toLocaleString()}` +
+    (ps.bonusPoints ? ` (${tf("shopBonus", { score: ps.bonusPoints.toLocaleString() })})` : "");
 
   const skins = window.game.skinManager.getAvailableSkins();
   let html = "";
@@ -484,9 +486,51 @@ function showGameOver(info) {
     loginBtn.style.display = info.guest ? "block" : "none";
   }
 
+  refreshBonusBtn();
   applyLang();
   document.getElementById("gameover").style.display = "flex";
 }
+
+/* Points bonus : le joueur peut doubler les points de sa partie pour ses skins en
+   regardant une pub (sans pub s'il est Premium). Une seule fois par partie ;
+   le classement n'est jamais modifié. */
+function refreshBonusBtn() {
+  const btn = document.getElementById("goBonusBtn");
+  const line = document.getElementById("goBonus");
+  const info = window._lastGameOver;
+  if (!btn || !line || !info) return;
+  const pts = Number(info.score) || 0;
+  line.innerText = info.bonusClaimed ? tf("bonusDone", { score: pts }) : (info.bonusFailed ? t("bonusFail") : "");
+  line.classList.toggle("is-new", !!info.bonusClaimed);
+  const ready = window.isPremium || (typeof isRewardedReady === "function" && isRewardedReady());
+  btn.innerText = tf(window.isPremium ? "bonusPremium" : "bonusWatch", { score: pts });
+  btn.style.display = (pts > 0 && !info.bonusClaimed && ready) ? "block" : "none";
+}
+
+function claimBonus() {
+  const info = window._lastGameOver;
+  if (!info || info.bonusClaimed || info.bonusPending || !window.game) return;
+  const finish = (earned) => {
+    info.bonusPending = false;
+    info.bonusFailed = !earned;
+    if (earned) {
+      info.bonusClaimed = true;
+      window.game.playerState.addBonus(info.score);
+      refreshShopUI();
+    }
+    window.game.resumeMusic();
+    refreshBonusBtn();
+  };
+  if (window.isPremium) { finish(true); return; }
+  if (typeof showRewarded !== "function") return;
+  info.bonusPending = true;
+  showRewarded(finish);
+}
+
+// Une pub devient disponible alors que l'écran de fin est déjà affiché
+document.addEventListener("rewardedready", () => {
+  if (_isShown(document.getElementById("gameover"))) refreshBonusBtn();
+});
 
 // Invité : connexion depuis l'écran de fin, puis enregistrement de la partie qu'il vient de jouer
 async function loginFromGameOver() {

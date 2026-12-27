@@ -48,7 +48,7 @@
         <p><b>Durée de conservation</b><br>Tant que ton compte existe. À la suppression du compte, toutes tes données sont effacées immédiatement. Les justificatifs de paiement sont conservés par Google Play selon ses propres obligations.</p>
         <p><b>Supprimer ton compte</b><br>Dans le jeu : Profil → « Supprimer mon compte ». Ou par e-mail à ${E.email}. La suppression efface définitivement ton compte, ta progression, ton classement et tes achats.</p>
         <p><b>Tes droits</b><br>Accès, rectification, effacement, limitation, portabilité et opposition : écris à ${E.email}. Tu peux aussi introduire une réclamation auprès de la CNIL (www.cnil.fr).</p>
-        <p><b>Publicité</b><br>La version gratuite affiche de temps en temps une publicité plein écran entre deux manches (Google AdMob). Au premier lancement, un formulaire de consentement te permet d'accepter ou de refuser les publicités personnalisées ; tu peux changer d'avis à tout moment dans Profil → « Mes choix publicitaires ». Tu peux aussi réinitialiser ou supprimer ton identifiant publicitaire dans les paramètres Android (Google → Annonces). Le Premium supprime toute publicité.</p>`,
+        <p><b>Publicité</b><br>La version gratuite affiche de temps en temps une publicité plein écran entre deux manches (Google AdMob). Tu peux aussi choisir de regarder une publicité pour gagner des points bonus : c'est toujours facultatif. Au premier lancement, un formulaire de consentement te permet d'accepter ou de refuser les publicités personnalisées ; tu peux changer d'avis à tout moment dans Profil → « Mes choix publicitaires ». Tu peux aussi réinitialiser ou supprimer ton identifiant publicitaire dans les paramètres Android (Google → Annonces). Le Premium supprime toute publicité.</p>`,
       terms: `
         <h3>Conditions d'utilisation</h3>
         <p><b>Objet</b><br>Fast and Spermious est un jeu d'arcade gratuit édité par ${E.nom}. L'utilisation du jeu implique l'acceptation des présentes conditions.</p>
@@ -96,7 +96,7 @@
         <p><b>Retention</b><br>As long as your account exists. When you delete your account, all your data is erased immediately. Payment records are kept by Google Play under its own obligations.</p>
         <p><b>Delete your account</b><br>In the game: Profile → "Delete my account". Or by email to ${E.email}. Deletion permanently erases your account, progress, leaderboard entries and purchases.</p>
         <p><b>Your rights</b><br>Access, rectification, erasure, restriction, portability and objection: email ${E.email}. You may also lodge a complaint with your data protection authority (in France: CNIL, www.cnil.fr).</p>
-        <p><b>Advertising</b><br>The free version occasionally shows a full-screen ad between two rounds (Google AdMob). On first launch, a consent form lets you accept or refuse personalised ads; you can change your mind at any time in Profile → "My ad choices". You can also reset or delete your advertising ID in Android settings (Google → Ads). Premium removes all ads.</p>`,
+        <p><b>Advertising</b><br>The free version occasionally shows a full-screen ad between two rounds (Google AdMob). You can also choose to watch an ad to earn bonus points: this is always optional. On first launch, a consent form lets you accept or refuse personalised ads; you can change your mind at any time in Profile → "My ad choices". You can also reset or delete your advertising ID in Android settings (Google → Ads). Premium removes all ads.</p>`,
       terms: `
         <h3>Terms of use</h3>
         <p><b>Purpose</b><br>Fast and Spermious is a free arcade game published by ${E.nom}. Using the game implies acceptance of these terms.</p>
@@ -144,7 +144,7 @@
         <p><b>Conservación</b><br>Mientras exista tu cuenta. Al eliminar la cuenta, todos tus datos se borran inmediatamente. Los justificantes de pago los conserva Google Play según sus propias obligaciones.</p>
         <p><b>Eliminar tu cuenta</b><br>En el juego: Perfil → «Eliminar mi cuenta». O por correo a ${E.email}. La eliminación borra definitivamente tu cuenta, progreso, clasificación y compras.</p>
         <p><b>Tus derechos</b><br>Acceso, rectificación, supresión, limitación, portabilidad y oposición: escribe a ${E.email}. También puedes presentar una reclamación ante tu autoridad de protección de datos (en Francia: CNIL, www.cnil.fr).</p>
-        <p><b>Publicidad</b><br>La versión gratuita muestra de vez en cuando un anuncio a pantalla completa entre dos partidas (Google AdMob). En el primer inicio, un formulario de consentimiento te permite aceptar o rechazar los anuncios personalizados; puedes cambiar de opinión en cualquier momento en Perfil → «Mis opciones de anuncios». También puedes restablecer o eliminar tu identificador publicitario en los ajustes de Android (Google → Anuncios). Premium elimina toda la publicidad.</p>`,
+        <p><b>Publicidad</b><br>La versión gratuita muestra de vez en cuando un anuncio a pantalla completa entre dos partidas (Google AdMob). También puedes elegir ver un anuncio para ganar puntos extra: siempre es opcional. En el primer inicio, un formulario de consentimiento te permite aceptar o rechazar los anuncios personalizados; puedes cambiar de opinión en cualquier momento en Perfil → «Mis opciones de anuncios». También puedes restablecer o eliminar tu identificador publicitario en los ajustes de Android (Google → Anuncios). Premium elimina toda la publicidad.</p>`,
       terms: `
         <h3>Condiciones de uso</h3>
         <p><b>Objeto</b><br>Fast and Spermious es un juego arcade gratuito editado por ${E.nom}. El uso del juego implica la aceptación de estas condiciones.</p>
@@ -341,19 +341,17 @@
 
       // 2) Déconnexion AVANT de toucher aux données locales
       //    (sinon la sauvegarde auto pourrait réécrire des données sur le serveur)
-      if (window.plugins && window.plugins.googleplus && window.plugins.googleplus.disconnect) {
-        await new Promise((r) => window.plugins.googleplus.disconnect(r, r));
-      }
       if (typeof signOutGoogle === "function") await signOutGoogle();
 
       // 3) Remise à zéro des données locales
-      ["totalScore", "ownedSkins", "equippedSkin", "paidSkins", "playerName", "playerId", "best_15", "best_30", "best_60"]
+      ["totalScore", "bonusPoints", "ownedSkins", "equippedSkin", "paidSkins", "playerName", "playerId", "best_15", "best_30", "best_60"]
         .forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
       window.paidSkins = [];
       window.isPremium = false;
       const g = window.game;
       if (g && g.playerState) {
         g.playerState.totalScore   = 0;
+        g.playerState.bonusPoints  = 0;
         g.playerState.ownedSkins   = [];
         g.playerState.equippedSkin = "base";
         if (g.skinManager) await g.skinManager.load();   // remet les skins de base

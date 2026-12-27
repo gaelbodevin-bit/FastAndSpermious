@@ -114,7 +114,12 @@ const LANG = {
     pseudoHint: "Visible par tous dans le classement (20 caractères max).",
     pseudoSave: "Enregistrer",
     pseudoInvalid: "Pseudo invalide",
-    adChoices: "Mes choix publicitaires"
+    adChoices: "Mes choix publicitaires",
+    bonusWatch: "Voir une pub : +{score} pts",
+    bonusPremium: "Bonus Premium : +{score} pts",
+    bonusDone: "+{score} points bonus pour tes skins !",
+    bonusFail: "Bonus non obtenu : pub interrompue ou indisponible",
+    shopBonus: "dont {score} bonus"
   },
 
   en: {
@@ -222,7 +227,12 @@ const LANG = {
     pseudoHint: "Shown to everyone on the leaderboard (20 characters max).",
     pseudoSave: "Save",
     pseudoInvalid: "Invalid nickname",
-    adChoices: "My ad choices"
+    adChoices: "My ad choices",
+    bonusWatch: "Watch an ad: +{score} pts",
+    bonusPremium: "Premium bonus: +{score} pts",
+    bonusDone: "+{score} bonus points for your skins!",
+    bonusFail: "No bonus: ad closed early or unavailable",
+    shopBonus: "including {score} bonus"
   },
 
   es: {
@@ -330,7 +340,12 @@ const LANG = {
     pseudoHint: "Visible para todos en la clasificación (20 caracteres máx.).",
     pseudoSave: "Guardar",
     pseudoInvalid: "Apodo no válido",
-    adChoices: "Mis opciones de anuncios"
+    adChoices: "Mis opciones de anuncios",
+    bonusWatch: "Ver un anuncio: +{score} pts",
+    bonusPremium: "Bono Premium: +{score} pts",
+    bonusDone: "¡+{score} puntos extra para tus skins!",
+    bonusFail: "Sin bono: anuncio interrumpido o no disponible",
+    shopBonus: "incluye {score} extra"
   }
 };
 
@@ -435,7 +450,7 @@ function setLang(lang) {
 
 const GAME_CONFIG = {
   // Numéro affiché en bas à droite du menu
-  VERSION: "1.1.8",
+  VERSION: "1.1.9",
   // Clé de reset des skins locaux (données de test). À changer UNIQUEMENT pour
   // forcer ce reset : la modifier efface les skins enregistrés sur les téléphones.
   DATA_VERSION: "2026.05.17",
@@ -444,6 +459,8 @@ const GAME_CONFIG = {
   FRAME_SIZE: 256,
   DEFAULT_FRAMES: 6,
   SPRITE_SCALE: 0.6,
+  MAX_PIXEL_RATIO: 3,       // netteté du personnage et du score (écrans haute résolution)
+  BG_PIXEL_RATIO: 2,        // netteté du fond (réduite automatiquement si le téléphone rame)
 
   // Physique
   SHAKE_THRESHOLD: 3,       // Seuil bas pour détecter les vrais mouvements

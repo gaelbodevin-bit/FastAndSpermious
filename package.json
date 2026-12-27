@@ -17,9 +17,9 @@
     "game"
   ],
   "devDependencies": {
-    "admob-plus-cordova": "^1.28.0",
+    "admob-plus-cordova": "2.0.0-alpha.19",
     "cordova-android": "^15.1.0",
-    "cordova-plugin-googleplus": "^8.5.2",
+    "cordova-plugin-fas-google-signin": "file:local-plugins/cordova-plugin-fas-google-signin",
     "cordova-plugin-purchase": "^13.11.1"
   },
   "cordova": {
@@ -27,17 +27,14 @@
       "android"
     ],
     "plugins": {
-      "cordova-plugin-googleplus": {
-        "REVERSED_CLIENT_ID": "com.googleusercontent.apps.791766983410-auisv28tqpmqk0qfrl6rftth5pdlou2t",
-        "WEB_APPLICATION_CLIENT_ID": "791766983410-auisv28tqpmqk0qfrl6rftth5pdlou2t.apps.googleusercontent.com"
-      },
       "admob-plus-cordova": {
         "APP_ID_ANDROID": "ca-app-pub-1631547194835241~5319870661"
       },
       "cordova-plugin-purchase": {},
       "cordova-plugin-consent": {
         "UMP_VERSION": "3.1.0"
-      }
+      },
+      "cordova-plugin-fas-google-signin": {}
     }
   },
   "dependencies": {

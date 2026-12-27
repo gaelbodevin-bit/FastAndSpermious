@@ -26,6 +26,13 @@ class PlayerState {
         10
       );
 
+      // Points bonus (pubs avec recompense) : comptent pour debloquer les skins,
+      // jamais pour le classement
+      this.bonusPoints = parseInt(
+        localStorage.getItem("bonusPoints") || "0",
+        10
+      ) || 0;
+
       this.ownedSkins = JSON.parse(
         localStorage.getItem("ownedSkins") || "[]"
       );
@@ -38,6 +45,7 @@ class PlayerState {
 
       this.playerId = "pid_fallback_" + Date.now();
       this.totalScore = 0;
+      this.bonusPoints = 0;
       this.ownedSkins = [];
       this.equippedSkin = "base";
     }
@@ -48,6 +56,7 @@ class PlayerState {
     try {
       localStorage.setItem("playerId",    this.playerId);
       localStorage.setItem("totalScore",  String(this.totalScore));
+      localStorage.setItem("bonusPoints", String(this.bonusPoints));
       localStorage.setItem("ownedSkins",  JSON.stringify(this.ownedSkins));
       localStorage.setItem("equippedSkin", this.equippedSkin);
     } catch (e) {
@@ -55,7 +64,7 @@ class PlayerState {
     }
     // Sync Firebase (uniquement si le joueur est connecte : en invite, tout reste local)
     if (window.authUser && typeof savePlayerData === "function") {
-      savePlayerData(this.totalScore, this.ownedSkins)
+      savePlayerData(this.totalScore, this.ownedSkins, this.bonusPoints)
         .catch(e => dbg("? savePlayerData:", e));
     }
   }
@@ -71,6 +80,10 @@ class PlayerState {
         this.totalScore = data.totalScore;
         localStorage.setItem("totalScore", String(this.totalScore));
         dbg("? Score sync Firebase:", this.totalScore);
+      }
+      if (data.bonusPoints > this.bonusPoints) {
+        this.bonusPoints = data.bonusPoints;
+        localStorage.setItem("bonusPoints", String(this.bonusPoints));
       }
       // Fusionner les skins
       let changed = false;
@@ -92,6 +105,16 @@ class PlayerState {
   addScore(score) {
     this.totalScore += score;
     this.save();
+  }
+
+  addBonus(points) {
+    this.bonusPoints += Math.max(0, Math.round(points) || 0);
+    this.save();
+  }
+
+  // Points utilisables pour debloquer les skins
+  skinPoints() {
+    return this.totalScore + this.bonusPoints;
   }
 
   ownSkin(id) {
@@ -152,11 +175,15 @@ class GameState {
      ======================= */
 
   resize() {
-    this.canvas.width = window.innerWidth;
-    this.canvas.height = window.innerHeight;
-
-    this.W = this.canvas.width;
-    this.H = this.canvas.height;
+    // Dessin a la resolution reelle de l'ecran (net), coordonnees en pixels CSS
+    const dpr = Math.min(window.devicePixelRatio || 1, GAME_CONFIG.MAX_PIXEL_RATIO || 3);
+    this.W = window.innerWidth;
+    this.H = window.innerHeight;
+    this.canvas.width = Math.round(this.W * dpr);
+    this.canvas.height = Math.round(this.H * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = "high";
 
     if (!this.run) {
       this.sperm.x = this.W / 2;

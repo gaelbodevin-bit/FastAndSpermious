@@ -1,5 +1,5 @@
 /* ===========================================================
-   AD MANAGER — Pub interstitielle entre deux manches
+   AD MANAGER — Pub entre deux manches + pub avec récompense
    -----------------------------------------------------------
    v1.1.7 :
      - Consentement RGPD (formulaire Google UMP, plugin
@@ -28,6 +28,8 @@
 
   // Bloc d'annonces interstitiel (AdMob)
   const INTERSTITIAL_ID = "ca-app-pub-1631547194835241/8222945184";
+  // Bloc "avec récompense" (choisi par le joueur : points bonus)
+  const REWARDED_ID = "ca-app-pub-1631547194835241/9962373935";
   const SAFETY_MS = 45000;   // délai maximum d'une pub affichée
 
   let _ad            = null;  // InterstitialAd réutilisée
@@ -99,7 +101,7 @@
     if (!c || typeof c.showPrivacyOptionsForm !== "function") return;
     try { await c.showPrivacyOptionsForm(); } catch (e) { log("⚠️ Choix pub :", e && (e.message || e)); }
     await refreshPrivacyStatus(c);
-    if (_canRequestAds) preload();
+    if (_canRequestAds) { preload(); preloadRewarded(); }
   }
   window.showAdPrivacyOptions = showAdPrivacyOptions;
 
@@ -206,6 +208,94 @@
   }
 
   /* -------------------------------------------------------
+     PUB AVEC RÉCOMPENSE (toujours choisie par le joueur)
+     - isRewardedReady()      : une pub est prête (ou navigateur de dev)
+     - showRewarded(callback) : callback(true) si la pub a été vue
+       jusqu'à la récompense, sinon callback(false). Toujours appelé,
+       exactement une fois.
+     - événement document "rewardedready" quand une pub devient prête
+  ------------------------------------------------------- */
+  const REWARDED_SAFETY_MS = 120000;
+  let _rw = null, _rwLoaded = false, _rwLoading = false;
+  let _rwDone = null, _rwEarned = false, _rwTimer = null;
+
+  function hasRewarded() { return !!(window.admob && window.admob.RewardedAd); }
+
+  function finishRewarded(reason) {
+    if (!_rwDone) return;
+    clearTimeout(_rwTimer);
+    _rwTimer = null;
+    const cb = _rwDone;
+    const earned = _rwEarned;
+    _rwDone = null;
+    _rwEarned = false;
+    log("🎁 Pub récompensée terminée :", reason, "| gagnée :", earned);
+    // Pas de pub imposée juste après une pub choisie
+    _roundsSinceAd = 0;
+    _lastAdTs = Date.now();
+    cb(earned);
+    setTimeout(preloadRewarded, 1000);
+  }
+
+  function getRewarded(admob) {
+    if (_rw) return _rw;
+    _rw = new admob.RewardedAd({ adUnitId: REWARDED_ID });
+    _rw.on("reward", () => { _rwEarned = true; });
+    // Court délai : l'événement "reward" peut arriver juste après la fermeture
+    _rw.on("dismiss", () => setTimeout(() => finishRewarded("dismiss"), 400));
+    _rw.on("showfail", () => finishRewarded("showfail"));
+    return _rw;
+  }
+
+  async function preloadRewarded() {
+    if (!hasRewarded() || window.isPremium) return;
+    if (_rwLoaded || _rwLoading || _rwDone) return;
+    _rwLoading = true;
+    try {
+      if (!(await gatherConsent())) return;
+      await startAdmob(window.admob);
+      await getRewarded(window.admob).load();
+      _rwLoaded = true;
+      log("🎁 Pub récompensée prête");
+      document.dispatchEvent(new Event("rewardedready"));
+    } catch (e) {
+      log("⚠️ Pub récompensée indisponible :", e && (e.message || e));
+    } finally {
+      _rwLoading = false;
+    }
+  }
+
+  function isRewardedReady() {
+    if (!hasRewarded()) return !window.cordova;   // navigateur (dev) : pub de démonstration
+    if (!_rwLoaded) preloadRewarded();
+    return _rwLoaded;
+  }
+
+  async function showRewarded(callback) {
+    const cb = typeof callback === "function" ? callback : () => {};
+    if (_rwDone) return;                          // déjà en cours d'affichage
+    if (!hasRewarded()) {
+      if (window.cordova) { cb(false); return; }
+      showWebAd(() => cb(true));
+      return;
+    }
+    if (!_rwLoaded) { cb(false); preloadRewarded(); return; }
+    _rwLoaded = false;
+    _rwEarned = false;
+    _rwDone = cb;
+    _rwTimer = setTimeout(() => finishRewarded("délai max"), REWARDED_SAFETY_MS);
+    try {
+      await getRewarded(window.admob).show();
+    } catch (e) {
+      log("⚠️ Affichage pub récompensée :", e && (e.message || e));
+      finishRewarded("erreur affichage");
+    }
+  }
+
+  window.isRewardedReady = isRewardedReady;
+  window.showRewarded    = showRewarded;
+
+  /* -------------------------------------------------------
      FALLBACK WEB : overlay 5 secondes
   ------------------------------------------------------- */
   function showWebAd(done) {
@@ -250,8 +340,8 @@
   }
 
   // Préchargement dès que Cordova est prêt (+ si deviceready est déjà passé)
-  document.addEventListener("deviceready", () => { preload(); }, false);
-  if (window.admob) preload();
+  document.addEventListener("deviceready", () => { preload(); preloadRewarded(); }, false);
+  if (window.admob) { preload(); preloadRewarded(); }
 
   window.showInterstitial = showInterstitial;
   log("✓ AdManager.js chargé");

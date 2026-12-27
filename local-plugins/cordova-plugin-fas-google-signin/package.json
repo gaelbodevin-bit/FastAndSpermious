@@ -1,0 +1,13 @@
+{
+  "name": "cordova-plugin-fas-google-signin",
+  "version": "1.0.0",
+  "description": "Connexion Google pour Fast and Spermious (Android Credential Manager)",
+  "author": "Blue Cell Production",
+  "license": "UNLICENSED",
+  "private": true,
+  "cordova": {
+    "id": "cordova-plugin-fas-google-signin",
+    "platforms": ["android"]
+  },
+  "keywords": ["ecosystem:cordova", "cordova-android"]
+}

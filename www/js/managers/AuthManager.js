@@ -2,7 +2,7 @@
    AUTH MANAGER — Connexion Google obligatoire + statut Premium
    -----------------------------------------------------------
    - Web (navigateur)  : signInWithPopup(GoogleAuthProvider)
-   - Cordova (Android) : cordova-plugin-googleplus → credential
+   - Cordova (Android) : plugin maison fasGoogleSignIn (Credential Manager) → credential
    - Le jeu reste bloqué (overlay) tant que non connecté.
    - Premium stocké dans Firebase : /users/{uid}/premium
    =========================================================== */
@@ -29,13 +29,11 @@
     try {
       let result;
 
-      if (window.cordova && window.plugins && window.plugins.googleplus) {
+      if (window.cordova && window.fasGoogleSignIn) {
         // --- Android natif ---
         // Musique continue pendant la fenêtre de choix du compte Google
         if (window.keepMusicForOverlay) window.keepMusicForOverlay();
-        const gp = await new Promise((res, rej) =>
-          window.plugins.googleplus.login({ webClientId: WEB_CLIENT_ID }, res, rej)
-        );
+        const gp = await window.fasGoogleSignIn.signIn({ webClientId: WEB_CLIENT_ID });
         const credential = firebase.auth.GoogleAuthProvider.credential(gp.idToken);
         result = await auth.signInWithCredential(credential);
       } else {
@@ -57,16 +55,18 @@
 
       return { ok: true, user: result.user };
     } catch (e) {
-      log("❌ Sign-in Google :", e.message || e);
-      return { ok: false, err: e.message || String(e) };
+      const code = (e && e.code) || "";
+      const canceled = code === "CANCELED" || code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request";
+      log("❌ Sign-in Google :", code, (e && e.message) || e);
+      return { ok: false, canceled, err: (e && e.message) || String(e) };
     }
   }
 
   async function signOutGoogle() {
     try { localStorage.removeItem("googleLinked"); } catch (e) {}
     try {
-      if (window.cordova && window.plugins && window.plugins.googleplus) {
-        await new Promise(res => window.plugins.googleplus.logout(res, res));
+      if (window.cordova && window.fasGoogleSignIn) {
+        await window.fasGoogleSignIn.signOut().catch(() => {});
       }
       await firebase.auth().signOut();
     } catch (e) {
@@ -225,12 +225,10 @@
 
   // Reconnexion silencieuse via le compte Google déjà autorisé sur l'appareil
   async function silentLogin(auth) {
-    const gp = window.cordova && window.plugins && window.plugins.googleplus;
+    const gp = window.cordova && window.fasGoogleSignIn;
     if (!gp || window.authUser) return;
     try {
-      const res = await new Promise((ok, ko) =>
-        gp.trySilentLogin({ webClientId: WEB_CLIENT_ID }, ok, ko)
-      );
+      const res = await gp.silentSignIn({ webClientId: WEB_CLIENT_ID });
       if (!res || !res.idToken || window.authUser) return;
       const cred = firebase.auth.GoogleAuthProvider.credential(res.idToken);
       const r = await auth.signInWithCredential(cred);
@@ -243,6 +241,8 @@
       }
       log("✓ Reconnexion Google silencieuse");
     } catch (e) {
+      // Le joueur a refusé la reconnexion : on ne la repropose pas à chaque lancement
+      if (e && e.code === "CANCELED") { try { localStorage.removeItem("googleLinked"); } catch (_) {} }
       log("ℹ️ Reconnexion silencieuse impossible :", (e && e.message) || e);
     }
   }
@@ -306,7 +306,7 @@
 
   async function handleLoginGoogle() {
     showAuthToast("Connexion en cours\u2026");
-    const hasPlugin = !!(window.cordova && window.plugins && window.plugins.googleplus);
+    const hasPlugin = !window.cordova || !!window.fasGoogleSignIn;
     const r = await signInWithGoogle();
     // Le sélecteur de compte Google met l'app en pause → on relance la musique au retour
     if (window.game && typeof window.game.resumeMusic === "function") window.game.resumeMusic();
@@ -322,9 +322,12 @@
         window._pendingAfterLogin = null;
         cb();
       }
+    } else if (r && r.canceled) {
+      // Fenêtre fermée par le joueur : pas de message d'erreur
+      log("ℹ️ Connexion annulée par le joueur");
     } else {
       const code = (r && r.err) ? r.err : "inconnu";
-      showAuthToast("\u00c9chec connexion" + (hasPlugin ? "" : " [plugin googleplus absent]") + " : " + code, true);
+      showAuthToast("\u00c9chec connexion" + (hasPlugin ? "" : " [module de connexion absent]") + " : " + code, true);
     }
     return r;
   }

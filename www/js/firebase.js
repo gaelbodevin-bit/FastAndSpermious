@@ -195,13 +195,14 @@
      PLAYER DATA (score cumulé + skins)
      ========================= */
 
-  async function savePlayerData(totalScore, ownedSkins) {
+  async function savePlayerData(totalScore, ownedSkins, bonusPoints) {
     try {
       const user = await getFirebaseUser();
       if (!user) throw new Error("Non authentifié");
 
       await db.ref(`players/${user.uid}`).set({
         totalScore: Number(totalScore) || 0,
+        bonusPoints: Number(bonusPoints) || 0,
         ownedSkins: ownedSkins || [],
         ts: Date.now()
       });
@@ -230,6 +231,7 @@
       log("✓ PlayerData chargé | score:", data.totalScore);
       return {
         totalScore: Number(data.totalScore) || 0,
+        bonusPoints: Number(data.bonusPoints) || 0,
         ownedSkins: data.ownedSkins || []
       };
     } catch (e) {
