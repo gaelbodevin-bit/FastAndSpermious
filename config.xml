@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <widget
     id="com.fast.spermious"
-    version="1.1.7"
+    version="1.1.8"
     xmlns="http://www.w3.org/ns/widgets"
     xmlns:cdv="http://cordova.apache.org/ns/1.0">
 
@@ -59,8 +59,14 @@
     <!-- =============================== -->
     <platform name="android">
 
-        <!-- Icone app (launcher) -->
-        <icon src="www/assets/studio/logo_cell.png" />
+        <!-- Icone app (launcher) : spermatozoide du jeu, icone adaptative Android 8+
+             (fond nebuleuse + mascotte, version monochrome pour les icones a theme). -->
+        <icon density="ldpi" src="res/icon/android/icon-ldpi.png" background="res/icon/android/bg-ldpi.png" foreground="res/icon/android/fg-ldpi.png" monochrome="res/icon/android/mono-ldpi.png" />
+        <icon density="mdpi" src="res/icon/android/icon-mdpi.png" background="res/icon/android/bg-mdpi.png" foreground="res/icon/android/fg-mdpi.png" monochrome="res/icon/android/mono-mdpi.png" />
+        <icon density="hdpi" src="res/icon/android/icon-hdpi.png" background="res/icon/android/bg-hdpi.png" foreground="res/icon/android/fg-hdpi.png" monochrome="res/icon/android/mono-hdpi.png" />
+        <icon density="xhdpi" src="res/icon/android/icon-xhdpi.png" background="res/icon/android/bg-xhdpi.png" foreground="res/icon/android/fg-xhdpi.png" monochrome="res/icon/android/mono-xhdpi.png" />
+        <icon density="xxhdpi" src="res/icon/android/icon-xxhdpi.png" background="res/icon/android/bg-xxhdpi.png" foreground="res/icon/android/fg-xxhdpi.png" monochrome="res/icon/android/mono-xxhdpi.png" />
+        <icon density="xxxhdpi" src="res/icon/android/icon-xxxhdpi.png" background="res/icon/android/bg-xxxhdpi.png" foreground="res/icon/android/fg-xxxhdpi.png" monochrome="res/icon/android/mono-xxxhdpi.png" />
 
         <!-- Splash Android 12+ neutralise (l'intro HTML prend le relais) -->
         <preference name="AndroidWindowSplashScreenAnimatedIcon"
